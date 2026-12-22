@@ -50,7 +50,7 @@ async function portrait(file) {
   }
 }
 
-export function ProfileFields({ me, d, edit, busy, wait, err }) {
+export function ProfileFields({ passwordOnly, me, d, edit, busy, wait, err }) {
   const input = useRef(null);
   const photo = d.photo === undefined ? me.photo : d.photo;
   async function upload(e) {
@@ -76,11 +76,41 @@ export function ProfileFields({ me, d, edit, busy, wait, err }) {
           autoComplete={autoComplete}
           value={d[key] || ""}
           onChange={(e) => edit({ [key]: e.target.value })}
-          required={!!(d.currentPassword || d.newPassword || d.confirmPassword)}
+          name={key}
+          required={
+            passwordOnly ||
+            !!(d.currentPassword || d.newPassword || d.confirmPassword)
+          }
         />
       </label>
     );
   }
+  const fields = (
+    <div className="stack">
+      <input
+        type="hidden"
+        name="username"
+        autoComplete="username"
+        value={me.code}
+      />
+      <sub>
+        Use at least 10 characters. Changing your password signs you out on
+        other devices.
+      </sub>
+      {password("Current password", "currentPassword", "current-password")}
+      {password("New password", "newPassword", "new-password")}
+      {password("Confirm new password", "confirmPassword", "new-password")}
+    </div>
+  );
+  if (passwordOnly)
+    return (
+      <>
+        <strong>
+          {me.name} · {me.code}
+        </strong>
+        {fields}
+      </>
+    );
   return (
     <>
       <div className="profile-photo">
@@ -151,15 +181,7 @@ export function ProfileFields({ me, d, edit, busy, wait, err }) {
         <summary>
           <KeyRound /> Change password
         </summary>
-        <div className="stack">
-          <sub>
-            Use at least 10 characters. Changing your password signs you out on
-            other devices.
-          </sub>
-          {password("Current password", "currentPassword", "current-password")}
-          {password("New password", "newPassword", "new-password")}
-          {password("Confirm new password", "confirmPassword", "new-password")}
-        </div>
+        {fields}
       </details>
     </>
   );

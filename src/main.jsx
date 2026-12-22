@@ -3,6 +3,7 @@ import SearchSelect from "./SearchSelect";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  KeyRound,
   LayoutDashboard,
   ShoppingBag,
   Pill,
@@ -168,18 +169,26 @@ function App() {
           className="card stack"
           onSubmit={(e) => {
             e.preventDefault();
-            login(Object.fromEntries(new FormData(e.target)));
+            const { code, password } = Object.fromEntries(
+              new FormData(e.target),
+            );
+            login({ code: code.trim(), password });
           }}
         >
           <Logo />
           <h1>Sign in</h1>
           <label>
             Account code
-            <input name="code" required />
+            <input name="code" autoComplete="username" required />
           </label>
           <label>
             Password
-            <input name="password" type="password" required />
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
           </label>
           <button className="primary" disabled={busy}>
             Sign in
@@ -517,7 +526,19 @@ function Workspace({
                   <ChevronDown size={14} />
                 </button>
               )}
-              {page !== "Users" && (
+              {page === "Users" ? (
+                <button
+                  onClick={() =>
+                    open({
+                      kind: "Profile",
+                      passwordOnly: true,
+                      d: { name: me.name, phone: me.phone || "" },
+                    })
+                  }
+                >
+                  <KeyRound /> Change my password
+                </button>
+              ) : (
                 <button onClick={() => add("Filters")}>
                   <SlidersHorizontal />
                   Filters {Object.values(f).filter(Boolean).length || ""}
@@ -1533,7 +1554,9 @@ function RecordPanel(props) {
           ? "Order saved"
           : k === "cancel"
             ? "Order cancelled"
-            : "Saved successfully",
+            : k === "Profile" && d.newPassword
+              ? "Password changed"
+              : "Saved successfully",
       );
     } catch (e) {
       err(e.message);
@@ -1652,9 +1675,14 @@ function RecordPanel(props) {
       k;
   switch (k) {
     case "Profile":
-      title = "My profile";
+      title = props.passwordOnly ? "Change my password" : "My profile";
       saveLabel = "Save changes";
-      body = <ProfileFields {...{ me, d, edit, busy, wait, err }} />;
+      body = (
+        <ProfileFields
+          passwordOnly={props.passwordOnly}
+          {...{ me, d, edit, busy, wait, err }}
+        />
+      );
       break;
     case "Detail":
       title = names[d.kind] + " · Details";

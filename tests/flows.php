@@ -53,6 +53,30 @@ try {
             ),
         );
     }
+    $old = bin2hex(random_bytes(16));
+    $new = bin2hex(random_bytes(16));
+    query(
+        "UPDATE accounts SET hash=? WHERE code='HQ'",
+        password_hash($old, PASSWORD_DEFAULT),
+    );
+    denied(
+        fn() => handle($hq, "Users", [
+            "code" => "HQ",
+            "editing" => true,
+            "role" => "Office",
+            "password" => $new,
+            "active" => true,
+            "name" => "Office",
+        ]),
+    );
+    handle($hq, "Profile", [
+        "name" => $hq["name"],
+        "currentPassword" => $old,
+        "newPassword" => $new,
+        "confirmPassword" => $new,
+    ]);
+    $hash = query("SELECT hash FROM accounts WHERE code='HQ'")->fetchColumn();
+    check(password_verify($new, $hash) && !password_verify($old, $hash));
     function make($code, $dist)
     {
         global $hq;

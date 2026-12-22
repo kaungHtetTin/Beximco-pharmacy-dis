@@ -145,8 +145,12 @@ function handle($u, $action, $d)
         if ($action === "Users") {
             $code = requiredText($d["code"]);
             check(
-                preg_match('/^[a-zA-Z0-9_-]{1,32}$/D', $code) && $code !== $c,
+                preg_match('/^[a-zA-Z0-9_-]{1,32}$/D', $code),
                 "Invalid account code",
+            );
+            check(
+                $code !== $c,
+                "To edit your own account, open My profile. To change your password, choose Change password there. Refresh the app if needed.",
             );
             $existing = query(
                 "SELECT * FROM accounts WHERE code=? FOR UPDATE",
