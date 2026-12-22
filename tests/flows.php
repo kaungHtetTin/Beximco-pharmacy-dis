@@ -339,8 +339,10 @@ try {
     }
     $team = scope($tm);
     check(in_array($order, array_column($team["rows"], "id")));
-    check(!in_array("Products", array_column($team["rows"], "kind")));
-    check(array_keys($team["reportUnits"][$id][0]) === ["unit", "factor"]);
+    $catalog = array_column($team["rows"], null, "id");
+    check($catalog[$id]["units"] === record($id, "Products")["units"]);
+    check($catalog[$wrong]["kind"] === "Products");
+    denied(fn() => handle($tm, "Products", $catalog[$id]));
     echo "Pricing, FOC, permissions, credit, snapshots, delivery, returns, visits, samples passed.\n";
 } finally {
     $db->rollBack();

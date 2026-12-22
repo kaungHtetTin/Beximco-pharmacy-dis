@@ -8,7 +8,6 @@ export default function DistributionReport({
   filters,
   username,
   products,
-  reportUnits,
   query,
   search,
 }) {
@@ -35,8 +34,7 @@ export default function DistributionReport({
     }
   }
   const productCodes = new Map(products.map((p) => [p.id, p.code]));
-  const unitSets =
-    reportUnits ?? Object.fromEntries(products.map((p) => [p.id, p.units]));
+  const unitSets = Object.fromEntries(products.map((p) => [p.id, p.units]));
   const rows = distributionRows(
     events,
     filters.product,

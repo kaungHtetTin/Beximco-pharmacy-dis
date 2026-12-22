@@ -98,9 +98,14 @@ export default function SearchSelect({
           colors: {
             ...theme.colors,
             primary: "#1460e8",
-            primary25: "#edf4ff",
-            primary50: "#dbeafe",
-            neutral20: "#d9e0ea",
+            primary25: "var(--hover, #edf4ff)",
+            primary50: "var(--tint, #dbeafe)",
+            neutral0: "var(--surface, white)",
+            neutral5: "var(--panel, #f2f5f9)",
+            neutral10: "var(--tint, #e5efff)",
+            neutral20: "var(--line, #d9e0ea)",
+            neutral50: "var(--subtle, #718098)",
+            neutral80: "var(--ink, #1d314e)",
           },
         })}
       />

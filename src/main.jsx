@@ -15,6 +15,8 @@ import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Image as ImageIcon,
+  Moon,
+  Sun,
   KeyRound,
   LayoutDashboard,
   ShoppingBag,
@@ -135,6 +137,32 @@ async function api(action, data = {}) {
   if (x.error) throw Error(x.error);
   return x;
 }
+function ThemeToggle() {
+  const [dark, setDark] = state(
+    () => document.documentElement.dataset.theme === "dark",
+  );
+  const label = dark ? "Switch to light mode" : "Switch to dark mode";
+  return (
+    <button
+      className="bare mode-toggle"
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={() => {
+        const theme = dark ? "light" : "dark";
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = dark
+          ? "#155fea"
+          : "#152236";
+        setDark(!dark);
+        localStorage.setItem("beximco-theme", theme);
+      }}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+}
+
 function Logo() {
   const icons = useIcons();
   return (
@@ -248,7 +276,6 @@ function Workspace({
   users,
   rows,
   monthly,
-  reportUnits,
   demo,
   refresh,
   login,
@@ -271,13 +298,7 @@ function Workspace({
   const groups = dist
     ? { Distribution: ["Orders", "Products"], Reports: ["DistributionReport"] }
     : {
-        Workspace: [
-          "Overview",
-          "Orders",
-          ...(tm ? [] : ["Products"]),
-          "Customers",
-          "Doctors",
-        ],
+        Workspace: ["Overview", "Orders", "Products", "Customers", "Doctors"],
         "Field activity": ["Visits", "Calls", "Samples"],
         Reports: ["Performance", "Targets", "DistributionReport"],
         ...(office ? { Administration: ["Users"] } : {}),
@@ -538,6 +559,7 @@ function Workspace({
           </span>
           <strong>{names[page]}</strong>
           <div className="grow" />
+          <ThemeToggle />
           {!dist && (
             <button
               className="bare bell"
@@ -625,7 +647,6 @@ function Workspace({
               filters={f}
               username={username}
               products={list("Products")}
-              reportUnits={reportUnits}
               query={q}
               search={search}
             />
@@ -1059,7 +1080,7 @@ function Dashboard({ ev, range, period, go, detail, stats, rep }) {
                   cy="60"
                   r="50"
                   fill="none"
-                  stroke="#edf1f8"
+                  stroke="var(--border)"
                   strokeWidth="14"
                 />
                 {counts.map((n, i) => {
