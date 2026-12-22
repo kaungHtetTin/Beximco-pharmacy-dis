@@ -63,10 +63,7 @@ test("Delivery, returns and FOC carry across all pack sizes", () => {
     { 1: units },
   );
   assert.equal(formatQuantity(r.sale.delivered, r.units), "10 Box\n1 Tablet");
-  assert.equal(
-    formatQuantity(r.sale.net, r.units),
-    "9 Box\n9 Strip\n9 Tablet",
-  );
+  assert.equal(formatQuantity(r.sale.net, r.units), "9 Box\n9 Strip\n9 Tablet");
   assert.equal(
     formatQuantity(r.sale.net + r.foc.net, r.units),
     "10 Box\n9 Tablet",
@@ -82,4 +79,47 @@ test("Historical line factors are respected when the display factor changes", ()
     ],
   });
   assert.equal(formatQuantity(r.sale.delivered, r.units), "5 Box\n2 Strip");
+});
+
+test("Discounted line amounts use original units and exclude free goods", () => {
+  const order = {
+    dist: "GHI",
+    lines: [
+      { ...item, qty: 2, amount: 3600, price: 2000, discount: 10 },
+      { ...item, unit: "Strip", factor: 1, qty: 10, amount: 2500 },
+      { ...item, product: 2, free: true, qty: 5, amount: 0 },
+    ],
+  };
+  const events = [
+    { order, type: "deliver", qtys: [2, 10, 5] },
+    { order, type: "return", qtys: [1, 2, 1] },
+  ];
+  const rows = distributionRows(events);
+  assert.equal(rows[0].netAmount, 3800);
+  assert.equal(rows[1].netAmount, 0);
+  assert.equal(distributionRows(events, "2")[0].netAmount, 0);
+});
+
+test("Filtered partial deliveries and returns retain prior cumulative rounding", () => {
+  const order = { dist: "GHI", lines: [{ ...item, qty: 3, amount: 100 }] };
+  const history = [
+    "deliver",
+    "deliver",
+    "deliver",
+    "return",
+    "return",
+    "return",
+  ].map((type, i) => ({
+    order,
+    type,
+    at: "2026-12-0" + (i + 1) + " 09:00:00",
+    qtys: [1],
+  }));
+  const daily = history.map(({ at }) => {
+    const day = at.slice(0, 10);
+    return distributionRows(history, null, {}, { from: day, to: day })[0]
+      .netAmount;
+  });
+  assert.deepEqual(daily, [33, 34, 33, -33, -34, -33]);
+  assert.equal(distributionRows(history)[0].netAmount, 0);
 });

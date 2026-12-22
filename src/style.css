@@ -1249,11 +1249,27 @@ dialog:has(.lookup) {
     font-size: 11px;
     margin-bottom: 3px;
   }
-  .distribution tbody tr td:last-child {
+  .distribution tbody tr td:nth-last-child(-n + 2) {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     color: var(--muted);
   }
+}
+
+.distribution td.net-amount {
+  white-space: nowrap;
+  width: auto;
+  padding-inline: 14px;
+}
+.distribution-total {
+  border-top: 1px solid var(--border);
+  background: #eef5ff;
+  border-radius: 0 0 8px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.distribution-total strong:last-child {
+  color: #164fb3;
+  font-size: 18px;
 }

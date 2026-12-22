@@ -20,6 +20,7 @@ export default function DistributionReport({
       const { exportDistribution } = await import("./exportDistribution");
       await exportDistribution({
         rows,
+        totalAmount,
         productCodes,
         username,
         scope,
@@ -35,7 +36,12 @@ export default function DistributionReport({
   const productCodes = new Map(products.map((p) => [p.id, p.code]));
   const unitSets =
     reportUnits ?? Object.fromEntries(products.map((p) => [p.id, p.units]));
-  const rows = distributionRows(events, filters.product, unitSets).filter((r) =>
+  const rows = distributionRows(
+    events,
+    filters.product,
+    unitSets,
+    filters,
+  ).filter((r) =>
     [
       r.name,
       productCodes.get(r.product),
@@ -47,6 +53,7 @@ export default function DistributionReport({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
+  const totalAmount = rows.reduce((sum, row) => sum + row.netAmount, 0);
   const { from, to, dist, owner, tm } = filters;
   const range =
     from && from === to
@@ -124,7 +131,12 @@ export default function DistributionReport({
                 FOC
               </th>
               <th scope="col" rowSpan={2}>
-                Total net
+                Total net qty
+              </th>
+              <th scope="col" rowSpan={2}>
+                Net sale amount
+                <br />
+                (Ks)
               </th>
             </tr>
             <tr>
@@ -170,8 +182,12 @@ export default function DistributionReport({
                   </React.Fragment>
                 ))}
                 <td>
-                  <span className="compact-label">Total net</span>
+                  <span className="compact-label">Total net qty</span>
                   <b>{formatQuantity(r.sale.net + r.foc.net, r.units)}</b>
+                </td>
+                <td className="net-amount">
+                  <span className="compact-label">Net sale amount (Ks)</span>
+                  <b>{r.netAmount.toLocaleString("en-US")}</b>
                 </td>
               </tr>
             ))}
@@ -189,6 +205,10 @@ export default function DistributionReport({
           </sub>
         </div>
       )}
+      <div className="bar distribution-total">
+        <strong>Total net sale amount</strong>
+        <strong>{totalAmount.toLocaleString("en-US")} Ks</strong>
+      </div>
     </div>
   );
 }

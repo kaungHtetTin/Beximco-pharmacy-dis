@@ -1,11 +1,26 @@
 // Each event stores quantities in the same order as its immutable order lines.
-export function distributionRows(events, product, unitSets = {}) {
+export function distributionRows(
+  events,
+  product,
+  unitSets = {},
+  { from, to } = {},
+) {
   const groups = new Map();
-  for (const { order, qtys, type } of events) {
+  // Process the full history in order so date filters preserve partial-delivery
+  // rounding from Sales.php. Returns and deliveries have independent counters.
+  const history = new Map();
+  for (const { order, qtys, type, at } of events) {
     if (type !== "deliver" && type !== "return") continue;
+    const date = at?.slice(0, 10);
+    if (to && date > to) continue;
+    if (!history.has(order)) history.set(order, { deliver: [], return: [] });
+    const prior = history.get(order)[type];
     order.lines.forEach((line, i) => {
       const qty = Number(qtys[i] || 0);
       if (!qty || (product && String(line.product) !== String(product))) return;
+      const before = prior[i] ?? 0;
+      prior[i] = before + qty;
+      if (from && date < from) return;
       const key = JSON.stringify([line.product, order.dist]);
       if (!groups.has(key)) {
         groups.set(key, {
@@ -14,6 +29,7 @@ export function distributionRows(events, product, unitSets = {}) {
           name: line.name,
           units: [...(unitSets[line.product] || [])],
           dist: order.dist,
+          netAmount: 0,
           sale: { delivered: 0, returned: 0, net: 0 },
           foc: { delivered: 0, returned: 0, net: 0 },
         });
@@ -25,6 +41,12 @@ export function distributionRows(events, product, unitSets = {}) {
       if (!row.units.some((u) => u.unit === line.unit))
         row.units.push({ unit: line.unit, factor });
       const baseQty = qty * factor;
+      if (!line.free && line.amount) {
+        const amountAt = (count) =>
+          Math.round((line.amount * count) / line.qty);
+        const amount = amountAt(prior[i]) - amountAt(before);
+        row.netAmount += type === "deliver" ? amount : -amount;
+      }
       const bucket = line.free ? row.foc : row.sale;
       if (type === "deliver") bucket.delivered += baseQty;
       else bucket.returned += baseQty;

@@ -11,7 +11,8 @@ const columns = [
   ["FOC delivered", 18],
   ["FOC returned", 18],
   ["Net FOC", 14],
-  ["Total net", 15],
+  ["Total net qty", 15],
+  ["Net sale amount (Ks)", 26],
 ];
 function banner(value, backgroundColor, color, fontSize) {
   return [
@@ -31,12 +32,21 @@ function banner(value, backgroundColor, color, fontSize) {
 
 export async function exportDistribution({
   rows,
+  totalAmount,
   productCodes,
   username,
   scope,
   query,
   filters,
 }) {
+  const amountCell = (value, backgroundColor) => ({
+    value,
+    type: Number,
+    format: "#,##0;[Red](#,##0);0",
+    fontWeight: "bold",
+    backgroundColor,
+    align: "right",
+  });
   const data = [
     banner("Beximco Pharma  /  Distribution report", "#16468A", "#FFFFFF", 15),
     banner(
@@ -88,8 +98,20 @@ export async function exportDistribution({
                   : shade,
           ...([2, 5, 6].includes(i) ? { fontWeight: "bold" } : {}),
         })),
+        amountCell(r.netAmount, shade),
       ];
     }),
+    [
+      {
+        value: "Total net sale amount (Ks)",
+        columnSpan: columns.length - 1,
+        backgroundColor: "#EAF2FF",
+        fontWeight: "bold",
+        align: "right",
+      },
+      ...Array(columns.length - 2).fill(null),
+      amountCell(totalAmount, "#EAF2FF"),
+    ],
   ];
   const blob = await writeExcelFile(data, {
     sheet: "Distribution",

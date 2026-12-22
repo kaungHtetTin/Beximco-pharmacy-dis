@@ -581,7 +581,7 @@ function Workspace({
             <Dashboard {...{ ev, range, stats, period, go, detail, rep }} />
           ) : page === "DistributionReport" ? (
             <DistributionReport
-              events={ev}
+              events={events(orders)}
               filters={f}
               username={username}
               products={list("Products")}
