@@ -583,7 +583,9 @@ function Workspace({
                 </div>
                 <span>{data.length} records</span>
               </div>
-              <Locations key={page} rows={data} overview />
+              {page !== "Orders" && (
+                <Locations key={page} rows={data} overview />
+              )}
               <Table
                 {...{ page, detail, go, add, office, me, username }}
                 data={data.slice(pg * 15, pg * 15 + 15)}

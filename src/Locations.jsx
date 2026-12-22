@@ -107,7 +107,12 @@ function points(rows, preview) {
     });
   });
 }
-function MapPanel({ pins }) {
+function googleMaps(gps) {
+  return (
+    "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(gps)
+  );
+}
+function MapPanel({ pins, order }) {
   const node = useRef(null);
   const [failed, setFailed] = useState(false);
   const data = JSON.stringify(pins);
@@ -135,6 +140,22 @@ function MapPanel({ pins }) {
     tiles.on("tileerror", () => setFailed(true)).addTo(map);
     for (const group of grouped.values()) {
       const p = group[0];
+      const marker = L.circleMarker(p.coords, {
+        color: "white",
+        weight: 2,
+        fillColor: p.color,
+        fillOpacity: 1,
+        radius: 9,
+      }).addTo(map);
+      if (order) {
+        marker.bindTooltip(
+          group.map((pin) => pin.label).join(" / ") + " · Open in Google Maps",
+        );
+        marker.on("click", () =>
+          window.open(googleMaps(p.gps), "_blank", "noopener,noreferrer"),
+        );
+        continue;
+      }
       const content = document.createElement("div");
       for (const pin of group) {
         const entry = document.createElement("p");
@@ -143,13 +164,6 @@ function MapPanel({ pins }) {
           .join(" · ");
         content.append(entry);
       }
-      const marker = L.circleMarker(p.coords, {
-        color: "white",
-        weight: 2,
-        fillColor: p.color,
-        fillOpacity: 1,
-        radius: 9,
-      }).addTo(map);
       marker.bindPopup(content, { maxHeight: 150, maxWidth: 210 });
       if (grouped.size === 1) marker.openPopup();
     }
@@ -159,7 +173,7 @@ function MapPanel({ pins }) {
       resize.disconnect();
       map.remove();
     };
-  }, [data]);
+  }, [data, order]);
   return (
     <>
       <div className="gps-map" ref={node} aria-label="Location map" />
@@ -174,6 +188,7 @@ function MapPanel({ pins }) {
 export function Locations({ rows, overview = false, preview = false }) {
   const [open, setOpen] = useState(false);
   const pins = points(rows, preview);
+  const order = !overview && rows[0]?.kind === "Orders";
   if (!pins.length) return null;
   return (
     <div className={"gps-block" + (overview ? " gps-overview" : "")}>
@@ -183,11 +198,22 @@ export function Locations({ rows, overview = false, preview = false }) {
             key={p.label}
             className="link"
             style={{ color: p.color }}
-            href={"https://maps.google.com/?q=" + encodeURIComponent(p.gps)}
+            href={googleMaps(p.gps)}
             target="_blank"
             rel="noreferrer"
           >
             {p.label} · {p.gps}
+            {order && (
+              <span
+                style={{
+                  display: "inline-block",
+                  textDecoration: "underline",
+                  marginLeft: 8,
+                }}
+              >
+                Open in Google Maps
+              </span>
+            )}
           </a>
         ))}
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -195,7 +221,7 @@ export function Locations({ rows, overview = false, preview = false }) {
         {open ? "Hide map" : "Map view"}
         {overview ? " (" + pins.length + ")" : ""}
       </button>
-      {open && <MapPanel pins={pins} />}
+      {open && <MapPanel pins={pins} order={order} />}
     </div>
   );
 }
