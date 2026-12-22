@@ -1193,7 +1193,7 @@ dialog:has(.lookup) {
   text-align: left;
 }
 .distribution td {
-  white-space: normal;
+  white-space: pre-line;
   min-width: 110px;
 }
 .distribution td:first-child {
@@ -1237,7 +1237,7 @@ dialog:has(.lookup) {
     min-width: 0;
     padding: 8px 5px;
     text-align: center;
-    white-space: normal;
+    white-space: pre-line;
     overflow-wrap: anywhere;
   }
   .distribution tbody tr td:first-child {

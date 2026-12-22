@@ -50,7 +50,7 @@ export function formatQuantity(value, units) {
     if (!remainder) break;
   }
   if (remainder) parts.push(remainder + " base units");
-  const text = parts.join(" . ");
+  const text = parts.join("\n");
   return value < 0 ? (parts.length > 1 ? "-(" + text + ")" : "-" + text) : text;
 }
 

@@ -24,7 +24,7 @@ test("Partial deliveries and actual returns merge units by product but keep FOC 
   assert.deepEqual(rows[0].foc, { delivered: 20, returned: 10, net: 10 });
   assert.equal(
     formatQuantity(rows[0].sale.net, rows[0].units),
-    "7 Box . 2 Strip",
+    "7 Box\n2 Strip",
   );
   assert.equal(rows[1].foc.net, 0);
   assert.equal(distributionRows(deliveries, "2").length, 1);
@@ -62,16 +62,16 @@ test("Delivery, returns and FOC carry across all pack sizes", () => {
     null,
     { 1: units },
   );
-  assert.equal(formatQuantity(r.sale.delivered, r.units), "10 Box . 1 Tablet");
+  assert.equal(formatQuantity(r.sale.delivered, r.units), "10 Box\n1 Tablet");
   assert.equal(
     formatQuantity(r.sale.net, r.units),
-    "9 Box . 9 Strip . 9 Tablet",
+    "9 Box\n9 Strip\n9 Tablet",
   );
   assert.equal(
     formatQuantity(r.sale.net + r.foc.net, r.units),
-    "10 Box . 9 Tablet",
+    "10 Box\n9 Tablet",
   );
-  assert.equal(formatQuantity(-101, r.units), "-(1 Box . 1 Tablet)");
+  assert.equal(formatQuantity(-101, r.units), "-(1 Box\n1 Tablet)");
   assert.equal(formatQuantity(0, r.units), "0");
 });
 test("Historical line factors are respected when the display factor changes", () => {
@@ -81,5 +81,5 @@ test("Historical line factors are respected when the display factor changes", ()
       { unit: "Strip", factor: 1 },
     ],
   });
-  assert.equal(formatQuantity(r.sale.delivered, r.units), "5 Box . 2 Strip");
+  assert.equal(formatQuantity(r.sale.delivered, r.units), "5 Box\n2 Strip");
 });
