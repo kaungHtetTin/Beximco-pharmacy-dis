@@ -16,3 +16,11 @@ CREATE TABLE IF NOT EXISTS account_profiles(
  photo MEDIUMBLOB,
  FOREIGN KEY(code) REFERENCES accounts(code) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS remember_tokens (
+ token_hash BINARY(32) PRIMARY KEY,
+ code VARCHAR(32) NOT NULL,
+ password_fingerprint BINARY(32) NOT NULL,
+ expires_at BIGINT NOT NULL,
+ INDEX(code), INDEX(expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

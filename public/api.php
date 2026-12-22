@@ -14,6 +14,44 @@ session_start([
     "cookie_samesite" => "Strict",
     "use_strict_mode" => true,
 ]);
+const REMEMBER_COOKIE = "beximco_remember";
+function rememberCookie($token, $expires)
+{
+    setcookie(REMEMBER_COOKIE, $token, [
+        "expires" => $expires,
+        "path" => "/",
+        "secure" => getenv("COOKIE_SECURE") === "1",
+        "httponly" => true,
+        "samesite" => "Strict",
+    ]);
+}
+function forgetDevice()
+{
+    if (isset($_COOKIE[REMEMBER_COOKIE])) {
+        query(
+            "DELETE FROM remember_tokens WHERE token_hash=?",
+            hash("sha256", $_COOKIE[REMEMBER_COOKIE], true),
+        );
+        rememberCookie("", 1);
+    }
+    unset($_SESSION["remember"]);
+}
+function rememberDevice($row)
+{
+    $token = bin2hex(random_bytes(32));
+    $expires = time() + 30 * 86400;
+    $digest = hash("sha256", $token, true);
+    query("DELETE FROM remember_tokens WHERE expires_at<=?", time());
+    query(
+        "INSERT INTO remember_tokens(token_hash,code,password_fingerprint,expires_at) VALUES(?,?,?,?)",
+        $digest,
+        $row["code"],
+        hash("sha256", $row["hash"], true),
+        $expires,
+    );
+    rememberCookie($token, $expires);
+    $_SESSION["remember"] = $digest;
+}
 function respond($data, $status = 200)
 {
     http_response_code($status);
@@ -44,6 +82,7 @@ try {
         "Invalid endpoint",
     );
     if ($a === "logout") {
+        forgetDevice();
         $_SESSION = [];
         session_destroy();
         respond(["demo" => $demo]);
@@ -65,18 +104,56 @@ try {
             usleep(400000);
             respond(["error" => "Invalid code or password"], 401);
         }
+        forgetDevice();
+        if (($d["remember"] ?? false) === true && !$demo) {
+            rememberDevice($row);
+        }
         session_regenerate_id(true);
         $_SESSION["user"] = $row["code"];
         $_SESSION["authHash"] = $row["hash"];
         $a = "state";
+    } elseif (isset($_COOKIE[REMEMBER_COOKIE])) {
+        $digest = hash("sha256", $_COOKIE[REMEMBER_COOKIE], true);
+        $row = query(
+            "SELECT a.code,a.hash,t.password_fingerprint FROM remember_tokens t
+             JOIN accounts a ON a.code=t.code
+             WHERE t.token_hash=? AND t.expires_at>? AND a.active=1",
+            $digest,
+            time(),
+        )->fetch();
+        if (
+            !$row ||
+            !hash_equals(
+                $row["password_fingerprint"],
+                hash("sha256", $row["hash"], true),
+            )
+        ) {
+            forgetDevice();
+            session_destroy();
+            respond(["demo" => $demo]);
+        }
+        if (empty($_SESSION["user"])) {
+            session_regenerate_id(true);
+            $_SESSION["user"] = $row["code"];
+            $_SESSION["authHash"] = $row["hash"];
+            $_SESSION["remember"] = $digest;
+        } elseif (($_SESSION["remember"] ?? null) !== $digest) {
+            session_destroy();
+            respond(["demo" => $demo]);
+        }
+    } elseif (isset($_SESSION["remember"])) {
+        session_destroy();
+        respond(["demo" => $demo]);
     }
     if (empty($_SESSION["user"])) {
         respond(["demo" => $demo]);
     }
-    $authHash = query(
-        "SELECT hash FROM accounts WHERE code=? AND active=1",
-        $_SESSION["user"],
-    )->fetchColumn();
+    $authHash =
+        $row["hash"] ??
+        query(
+            "SELECT hash FROM accounts WHERE code=? AND active=1",
+            $_SESSION["user"],
+        )->fetchColumn();
     if (!$authHash || !hash_equals($authHash, $_SESSION["authHash"] ?? "")) {
         session_destroy();
         respond(["demo" => $demo]);
@@ -100,13 +177,19 @@ try {
         );
     }
     if ($a === "Profile" && ($d["newPassword"] ?? "") !== "") {
+        query("DELETE FROM remember_tokens WHERE code=?", $u["code"]);
         $newHash = query(
             "SELECT hash FROM accounts WHERE code=?",
             $u["code"],
         )->fetchColumn();
     }
+    if ($a === "Users" && (!empty($d["password"]) || empty($d["active"]))) {
+        query("DELETE FROM remember_tokens WHERE code=?", $ref);
+    }
     $db->commit();
     if (isset($newHash)) {
+        unset($_SESSION["remember"]);
+        rememberCookie("", 1);
         session_regenerate_id(true);
         $_SESSION["authHash"] = $newHash;
     }

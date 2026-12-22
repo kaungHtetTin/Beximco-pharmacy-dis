@@ -170,10 +170,10 @@ function App() {
           className="card stack"
           onSubmit={(e) => {
             e.preventDefault();
-            const { code, password } = Object.fromEntries(
+            const { code, password, remember } = Object.fromEntries(
               new FormData(e.target),
             );
-            login({ code: code.trim(), password });
+            login({ code: code.trim(), password, remember: remember === "on" });
           }}
         >
           <Logo />
@@ -188,6 +188,10 @@ function App() {
             autoComplete="current-password"
             required
           />
+          <label className="check" style={{ gap: 8, cursor: "pointer" }}>
+            <input type="checkbox" name="remember" />
+            Remember Me (30 days)
+          </label>
           <button className="primary" disabled={busy}>
             Sign in
           </button>
