@@ -1,5 +1,6 @@
+import SearchInput from "./SearchInput";
 import React from "react";
-import { Download, Search } from "lucide-react";
+import { Download } from "lucide-react";
 import { distributionRows, formatQuantity } from "./distribution";
 
 export default function DistributionReport({
@@ -84,15 +85,12 @@ export default function DistributionReport({
           <h2>Delivered quantities</h2>
           <sub>{scope}</sub>
         </div>
-        <div className="search">
-          <Search />
-          <input
-            aria-label="Search distribution"
-            placeholder="Search medicine or unit"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          label="Search distribution"
+          placeholder="Search medicine or unit"
+          value={query}
+          onChange={search}
+        />
         <button
           type="button"
           className="primary"

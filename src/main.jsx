@@ -1,3 +1,4 @@
+import SearchInput from "./SearchInput";
 import DistributionReport from "./DistributionReport";
 import { reportProducts } from "./distribution";
 import {
@@ -29,7 +30,6 @@ import {
   ChevronRight,
   SlidersHorizontal,
   Plus,
-  Search,
   ArrowRight,
   CalendarDays,
   Truck,
@@ -592,17 +592,14 @@ function Workspace({
           ) : (
             <div className="card">
               <div className="bar">
-                <div className="search">
-                  <Search />
-                  <input
-                    placeholder={"Search " + names[page].toLowerCase()}
-                    value={q}
-                    onChange={(e) => {
-                      search(e.target.value);
-                      paginate(0);
-                    }}
-                  />
-                </div>
+                <SearchInput
+                  placeholder={"Search " + names[page].toLowerCase()}
+                  value={q}
+                  onChange={(text) => {
+                    search(text);
+                    paginate(0);
+                  }}
+                />
                 <span>{data.length} records</span>
               </div>
               <Table

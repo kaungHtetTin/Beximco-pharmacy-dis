@@ -710,7 +710,14 @@ footer {
 .search input:focus {
   outline: none;
 }
+.clear-search {
+  flex: 0 0 34px;
+  width: 34px;
+  min-height: 34px;
+  color: var(--muted);
+}
 .search input {
+  min-width: 0;
   border: none;
   margin: 0;
   height: 34px;

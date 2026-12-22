@@ -1,5 +1,10 @@
 import React, { useId, useState } from "react";
 import Select from "react-select";
+import { ClearSearch } from "./SearchInput";
+
+function QueryIndicator({ selectProps }) {
+  return <ClearSearch onClear={() => selectProps.onInputChange("")} />;
+}
 
 const normalize = (text) => String(text).normalize("NFC").toLowerCase().trim();
 
@@ -64,7 +69,12 @@ export default function SearchSelect({
               )
         }
         isDisabled={disabled}
-        isClearable={!required}
+        isClearable={!required && !query}
+        components={
+          query
+            ? { DropdownIndicator: QueryIndicator, IndicatorSeparator: null }
+            : {}
+        }
         required={required}
         isMulti={multiple}
         isSearchable
