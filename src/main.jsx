@@ -561,8 +561,8 @@ function Workspace({
         </div>
       )}
       {panel && (
-        <Drawer
-          key={panel.kind}
+        <RecordPanel
+          key={panel.kind + (panel.d?.id ?? "")}
           {...context}
           {...panel}
           page={page}
@@ -1175,7 +1175,7 @@ function Lines({ quote }) {
     </div>
   );
 }
-function Drawer(props) {
+function RecordPanel(props) {
   const {
     kind: k,
     d: initial,
@@ -1478,7 +1478,18 @@ function Drawer(props) {
   );
   let body,
     saveLabel = "Save",
-    title = names[k] || k;
+    title =
+      {
+        Users: d.editing ? "Edit user" : "Add user",
+        Products: d.id ? "Edit medicine" : "Add medicine",
+        Targets: "Set monthly target",
+        Customers: "Add customer",
+        Doctors: "Add doctor",
+        Calls: "Log doctor call",
+        Samples: "Record sample receipt",
+      }[k] ||
+      names[k] ||
+      k;
   switch (k) {
     case "Detail":
       title = names[d.kind] + " · Details";
@@ -1949,26 +1960,38 @@ function Drawer(props) {
       break;
     }
   }
-  effect(() => {
-    let fn = (e) => {
-      if (e.key === "Escape") open(null);
-    };
-    window.addEventListener("keydown", fn);
-    return () => window.removeEventListener("keydown", fn);
+  const drawer = k === "Filters" || k === "Notifications";
+  const dialog = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
   }, []);
+  function dismiss() {
+    if (!busy) open(null);
+  }
   return (
-    <div
-      className="shade"
-      onMouseDown={(e) => e.target === e.currentTarget && open(null)}
+    <dialog
+      ref={dialog}
+      aria-labelledby="panel-heading"
+      className={drawer ? "side-dialog" : "record-dialog"}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dismiss();
+      }}
     >
-      <form className="drawer" onSubmit={submit}>
+      <form className="panel-form" onSubmit={submit}>
         <div className="bar">
-          <h2>{title}</h2>
+          <h2 id="panel-heading">{title}</h2>
           <button
             type="button"
             className="bare"
             aria-label="Close"
-            onClick={() => open(null)}
+            disabled={busy}
+            onClick={dismiss}
           >
             <X />
           </button>
@@ -1986,11 +2009,16 @@ function Drawer(props) {
             </label>
           )}
         </section>
-        {error && <div className="error">{error}</div>}
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
         {!["Detail", "Notifications"].includes(k) && (
           <footer>
             <button
               type="button"
+              disabled={busy}
               onClick={() => {
                 if (k === "Filters") {
                   filter({});
@@ -2014,7 +2042,7 @@ function Drawer(props) {
           </footer>
         )}
       </form>
-    </div>
+    </dialog>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);
