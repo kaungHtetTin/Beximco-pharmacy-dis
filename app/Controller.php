@@ -290,6 +290,7 @@ function handle($u, $action, $d)
                 $d["speciality"] ?? $doc["speciality"],
             ),
             "gps" => location($d),
+            "saleGps" => location(["gps" => $d["saleGps"] ?? ""]),
             "promoted" => $promoted,
             "materials" => $m,
             "items" => $items,
@@ -342,6 +343,7 @@ function handle($u, $action, $d)
         }
     }
     if ($action === "Visits") {
+        $p["saleGps"] = location(["gps" => $d["saleGps"] ?? ""]);
         return save($action, $c, $p);
     }
     check(

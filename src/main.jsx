@@ -1555,11 +1555,19 @@ function RecordPanel(props) {
     );
   }
   const note = (label, key) => field(label, key, null, "text", false);
+  const needsPosition =
+    k === "Visits" || k === "Calls" || (k === "Orders" && !d.id);
   function gps(optional = false) {
+    const site =
+      k === "Calls"
+        ? "Clinic"
+        : k === "Orders" || k === "Visits"
+          ? "Customer"
+          : "";
     return (
       <>
         <label>
-          {k === "Orders" ? "Customer GPS location" : "GPS location"}{" "}
+          {site ? site + " GPS location" : "GPS location"}{" "}
           {optional ? "(optional)" : ""}
           <input
             placeholder="Latitude,longitude"
@@ -1601,12 +1609,12 @@ function RecordPanel(props) {
           <Navigation />
           {loc
             ? "Locating…"
-            : k === "Orders"
-              ? "Use device location for customer"
+            : site
+              ? "Use device location for " + site.toLowerCase()
               : "Get current location"}
         </button>
-        {k === "Orders" ? (
-          <RepPosition order={d} edit={edit} />
+        {needsPosition || k === "Orders" ? (
+          <RepPosition record={d} kind={k} edit={edit} />
         ) : (
           <Locations rows={[{ ...d, kind: k }]} />
         )}
@@ -1727,8 +1735,7 @@ function RecordPanel(props) {
     try {
       if (k === "Profile" && d.newPassword !== d.confirmPassword)
         throw Error("New passwords do not match");
-      const capture =
-        k === "Orders" && !d.id ? { saleGps: await devicePosition() } : {};
+      const capture = needsPosition ? { saleGps: await devicePosition() } : {};
       let x = await api(k, {
         ...d,
         ...capture,
@@ -2385,7 +2392,10 @@ function RecordPanel(props) {
               <X />
             </button>
           </div>
-          <section className="stack" inert={busy && k === "Orders"}>
+          <section
+            className="stack"
+            inert={busy && (needsPosition || k === "Orders")}
+          >
             {body}
             {["Products", "Users"].includes(k) && (
               <label className="check">
@@ -2426,9 +2436,7 @@ function RecordPanel(props) {
                   (k === "Orders" && quote?.signature !== signature)
                 }
               >
-                {busy && k === "Orders" && !d.id
-                  ? "Locating & submitting…"
-                  : saveLabel}
+                {busy && needsPosition ? "Locating & submitting…" : saveLabel}
               </button>
             </footer>
           )}

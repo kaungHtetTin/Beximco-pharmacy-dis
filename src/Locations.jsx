@@ -24,7 +24,7 @@ export function devicePosition() {
     );
   });
 }
-export function RepPosition({ order, edit }) {
+export function RepPosition({ record, kind, edit }) {
   const [preview, setPreview] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
@@ -41,7 +41,7 @@ export function RepPosition({ order, edit }) {
   }
   return (
     <>
-      {!order.id && (
+      {!record.id && (
         <div className="box stack">
           <strong>MPO device location</strong>
           <sub>
@@ -57,25 +57,27 @@ export function RepPosition({ order, edit }) {
               {error}
             </div>
           )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={!!order.logVisit}
-              onChange={(e) => edit({ logVisit: e.target.checked })}
-            />
-            Also add to visit log
-          </label>
+          {kind === "Orders" && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!record.logVisit}
+                onChange={(e) => edit({ logVisit: e.target.checked })}
+              />
+              Also add to visit log
+            </label>
+          )}
         </div>
       )}
       <Locations
         rows={[
           {
-            ...order,
-            kind: "Orders",
-            saleGps: order.id ? order.saleGps : preview,
+            ...record,
+            kind,
+            saleGps: record.id ? record.saleGps : preview,
           },
         ]}
-        preview={!order.id}
+        preview={!record.id}
       />
     </>
   );
@@ -86,7 +88,17 @@ function points(rows, preview) {
     const info = [r.name, r.owner, r.created].filter(Boolean).join(" · ");
     return [
       [r.gps, customer ? "Customer" : "Clinic", "#1460e8"],
-      [r.saleGps, preview ? "MPO preview" : "MPO at order", "#08765a"],
+      [
+        r.saleGps,
+        preview
+          ? "MPO preview"
+          : r.kind === "Calls"
+            ? "MPO at doctor call"
+            : r.kind === "Visits" && !r.orderId
+              ? "MPO at visit"
+              : "MPO at order",
+        "#08765a",
+      ],
     ].flatMap(([gps, label, color]) => {
       if (!gps || !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(gps)) return [];
       const coords = gps.split(",").map(Number);

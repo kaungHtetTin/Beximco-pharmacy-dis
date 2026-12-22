@@ -252,9 +252,14 @@ try {
             $o["status"] === "Partially returned",
     );
     check(array_column($o["events"], "amount") === [152000, 15200, 76000]);
-    $visit = handle($rep, "Visits", ["customerId" => $shop, "gps" => $gps]);
+    $site = ["customerId" => $shop, "gps" => $gps];
+    denied(fn() => handle($rep, "Visits", $site));
+    denied(fn() => handle($rep, "Visits", $site + ["saleGps" => "0,181"]));
+    $position = "16.799,96.155";
+    $visit = handle($rep, "Visits", $site + ["saleGps" => $position]);
     check(record($visit, "Visits")["address"] === $original["address"]);
     $changes = [
+        "saleGps" => $position,
         "customerId" => $shop,
         "address" => "မြန်မာလမ်း",
         "phone" => "0900012",
@@ -277,6 +282,9 @@ try {
         "items" => $d["items"],
         "promoted" => [$id],
     ];
+    denied(fn() => handle($rep, "Calls", $call));
+    denied(fn() => handle($rep, "Calls", $call + ["saleGps" => "-91,0"]));
+    $call["saleGps"] = $position;
     $profile = record($doc, "Doctors");
     $baseline = record(handle($rep, "Calls", $call), "Calls");
     check(
@@ -289,6 +297,13 @@ try {
         "gps" => "16.73,96.12",
     ];
     $savedCall = record(handle($rep, "Calls", $overrides + $call), "Calls");
+    check($savedCall["saleGps"] === $position);
+    foreach ([$rep, $tm, $hq] as $viewer) {
+        $visible = array_column(scope($viewer)["rows"], null, "id");
+        foreach ([$visit, $savedCall["id"]] as $reportId) {
+            check($visible[$reportId]["saleGps"] === $position);
+        }
+    }
     foreach ($overrides as $key => $value) {
         check($savedCall[$key] === $value);
     }
