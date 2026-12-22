@@ -703,6 +703,13 @@ footer {
   padding-left: 11px;
   border-radius: 6px;
 }
+.search:focus-within {
+  outline: 2px solid #93bafa;
+  outline-offset: -1px;
+}
+.search input:focus {
+  outline: none;
+}
 .search input {
   border: none;
   margin: 0;
