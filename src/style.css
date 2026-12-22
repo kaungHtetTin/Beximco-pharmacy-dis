@@ -892,3 +892,52 @@ footer {
     font-size: clamp(15px, 4.5vw, 20px);
   }
 }
+dialog:has(.lookup) {
+  overflow: visible;
+}
+.line .lookup {
+  flex: 1;
+}
+.lookup {
+  min-width: 0;
+  font-size: 13px;
+}
+.lookup label {
+  margin-bottom: 6px;
+}
+.lookup .lookup__control {
+  min-height: 39px;
+  font-weight: 430;
+}
+.lookup .lookup__single-value {
+  color: #1d314e;
+}
+.lookup .lookup__placeholder {
+  color: #718098;
+}
+.lookup input.lookup__input {
+  height: auto;
+  margin: 0;
+  outline: 0;
+  box-shadow: none;
+}
+.lookup__menu-portal .lookup__menu {
+  font-size: 13px;
+  color: #273a54;
+  overflow-wrap: anywhere;
+}
+.lookup__menu-portal .lookup__option {
+  padding: 11px 12px;
+  cursor: pointer;
+}
+.lookup__menu-portal .lookup__menu-list {
+  overscroll-behavior: contain;
+}
+.lookup__menu-portal .lookup__option--is-selected {
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .lookup .lookup__input-container {
+    font-size: 16px;
+  }
+}

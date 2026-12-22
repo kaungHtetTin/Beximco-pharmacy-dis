@@ -1,3 +1,4 @@
+import SearchSelect from "./SearchSelect";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -1223,7 +1224,8 @@ function RecordPanel(props) {
     options = (rs) =>
       rs.map((p) => [
         p.id,
-        p.name + " · " + (p.code || p.clinic || p.address || p.id),
+        p.name + " · " + (p.code || p.clinic || p.address || p.phone || p.id),
+        [p.phone, p.address, p.speciality, p.contact].filter(Boolean).join(" "),
       ]);
   const edit = (x) => set((prev) => ({ ...prev, ...x }));
   const update = (path, val) => {
@@ -1274,6 +1276,31 @@ function RecordPanel(props) {
           ? onChange(e.target.value)
           : update([...path, key], e.target.value),
     };
+    if (
+      choices &&
+      ([
+        "product",
+        "customerId",
+        "doctor",
+        "dist",
+        "tm",
+        "owner",
+        "speciality",
+      ].includes(key) ||
+        (key === "unit" && choices.length >= 8))
+    ) {
+      return (
+        <SearchSelect
+          label={label}
+          choices={choices}
+          value={attrs.value}
+          onSelect={(v) => (onChange ? onChange(v) : update([...path, key], v))}
+          disabled={disabled}
+          required={attrs.required}
+          all={k === "Filters"}
+        />
+      );
+    }
     return (
       <label>
         {label}
@@ -1784,8 +1811,14 @@ function RecordPanel(props) {
             </p>
           )}
           {gps()}
-          <h2>Promoted medicines</h2>
-          {checkboxes("promoted", options(products))}
+          <SearchSelect
+            label="Promoted medicines"
+            choices={options(products)}
+            value={d.promoted}
+            onSelect={(promoted) => edit({ promoted })}
+            multiple
+            required
+          />
           <h2>Promotion materials</h2>
           {checkboxes(
             "materials",
@@ -1869,7 +1902,23 @@ function RecordPanel(props) {
           {gps(k === "Orders")}
           {k === "Orders" && (
             <>
-              {note("Doctor name", "doctorName")}
+              <label>
+                Doctor name
+                <input
+                  type="text"
+                  list="order-doctors"
+                  placeholder="Search or type a name"
+                  value={d.doctorName || ""}
+                  onChange={(e) => edit({ doctorName: e.target.value })}
+                />
+                <datalist id="order-doctors">
+                  {list("Doctors").map((doc) => (
+                    <option key={doc.id} value={doc.name}>
+                      {doc.clinic}
+                    </option>
+                  ))}
+                </datalist>
+              </label>
               {field("Requested delivery", "delivery", null, "datetime-local")}
               {items()}
               {quote && <Lines quote={quote} />}
