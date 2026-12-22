@@ -94,7 +94,27 @@ try {
         fn() => handle($rep, "Orders", array_replace($d, ["dist" => "JDS"])),
     );
     denied(fn() => handle($tm, "Orders", $d));
+    $doc = handle($rep, "Doctors", [
+        "name" => "Test",
+        "clinic" => "Clinic",
+        "speciality" => "GP",
+        "gps" => $gps,
+    ]);
+    $foreign = handle(account("Y-112"), "Doctors", [
+        "name" => "Test",
+        "clinic" => "Other",
+        "speciality" => "GP",
+        "gps" => $gps,
+    ]);
+    denied(fn() => handle($rep, "Orders", $d + ["doctorId" => $foreign]));
+    $d += ["doctorId" => $doc, "doctorName" => "Incorrect"];
     $order = handle($rep, "Orders", $d);
+    $saved = record($order, "Orders");
+    check(
+        $saved["doctorName"] === "Test" &&
+            $saved["doctorId"] === $doc &&
+            $saved["gps"] === "",
+    );
     $p = record($id, "Products");
     $p["units"][0]["price"] = 5000;
     handle($hq, "Products", $p);
@@ -130,12 +150,6 @@ try {
     );
     check(array_column($o["events"], "amount") === [152000, 15200, 76000]);
     handle($rep, "Visits", ["customerId" => $shop, "gps" => $gps]);
-    $doc = handle($rep, "Doctors", [
-        "name" => "Test",
-        "clinic" => "Clinic",
-        "speciality" => "GP",
-        "gps" => $gps,
-    ]);
     handle($rep, "Calls", [
         "doctor" => $doc,
         "gps" => $gps,

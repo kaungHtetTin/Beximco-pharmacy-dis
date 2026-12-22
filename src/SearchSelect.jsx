@@ -9,6 +9,7 @@ export default function SearchSelect({
   value,
   onSelect,
   onCreate,
+  createLabel = "Add " + label.toLowerCase(),
   required,
   disabled,
   multiple = false,
@@ -35,7 +36,7 @@ export default function SearchSelect({
     const name = query.trim();
     matches.push({
       value: "create-record",
-      label: "＋ Add " + label.toLowerCase() + (name ? " “" + name + "”" : ""),
+      label: "＋ " + createLabel + (name ? " “" + name + "”" : ""),
       createName: name,
     });
   }

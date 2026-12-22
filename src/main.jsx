@@ -1523,19 +1523,35 @@ function RecordPanel(props) {
   );
   function startCustomer(search = "") {
     const phone = /^[+၀-၉0-9() -]+$/.test(search);
-    showProfile(phone ? { phone: search } : { name: search });
+    showProfile({
+      kind: "Customers",
+      fields: phone ? { phone: search } : { name: search },
+    });
   }
   function startDoctor(name = "") {
-    showProfile({ name, gps: d.doctor ? "" : d.gps || "" });
+    showProfile({
+      kind: "Doctors",
+      fields: { name, gps: k === "Calls" && !d.doctor ? d.gps || "" : "" },
+    });
   }
   function profileOptions(kind) {
     const saved = list(kind);
     const known = new Set(saved.map((row) => row.id));
-    return [...createdProfiles.filter((row) => !known.has(row.id)), ...saved];
+    return [
+      ...createdProfiles.filter(
+        (row) => row.kind === kind && !known.has(row.id),
+      ),
+      ...saved,
+    ];
   }
   function selectNewProfile(profile) {
-    rememberProfiles((items) => [profile, ...items]);
+    rememberProfiles((items) => [
+      { ...profile, kind: newProfile.kind },
+      ...items,
+    ]);
     if (k === "Calls") edit({ doctor: profile.id, gps: profile.gps });
+    else if (newProfile.kind === "Doctors")
+      edit({ doctorId: profile.id, doctorName: profile.name });
     else {
       const draftGps = d.customerId ? "" : d.gps;
       edit({
@@ -1879,6 +1895,11 @@ function RecordPanel(props) {
     case "Orders":
     case "Visits": {
       const customers = profileOptions("Customers");
+      const doctors = k === "Orders" ? profileOptions("Doctors") : [];
+      const doctorChoices = options(doctors);
+      // Keep a legacy name without linking it to a potentially different doctor.
+      if (!d.doctorId && d.doctorName)
+        doctorChoices.unshift(["legacy", d.doctorName]);
       let shop = customers.find((x) => x.id == d.customerId);
       title =
         k === "Orders"
@@ -1937,23 +1958,28 @@ function RecordPanel(props) {
           {gps(k === "Orders")}
           {k === "Orders" && (
             <>
-              <label>
-                Doctor name
-                <input
-                  type="text"
-                  list="order-doctors"
-                  placeholder="Search or type a name"
-                  value={d.doctorName || ""}
-                  onChange={(e) => edit({ doctorName: e.target.value })}
-                />
-                <datalist id="order-doctors">
-                  {list("Doctors").map((doc) => (
-                    <option key={doc.id} value={doc.name}>
-                      {doc.clinic}
-                    </option>
-                  ))}
-                </datalist>
-              </label>
+              <SearchSelect
+                label="Doctor name"
+                createLabel="Add doctor"
+                choices={doctorChoices}
+                value={d.doctorId || (d.doctorName ? "legacy" : "")}
+                onSelect={(value) => {
+                  if (value === "legacy") return;
+                  const doctor = doctors.find(
+                    (doc) => doc.id === Number(value),
+                  );
+                  edit({
+                    doctorId: doctor?.id ?? null,
+                    doctorName: doctor?.name ?? "",
+                  });
+                }}
+                onCreate={startDoctor}
+              />
+              {!d.doctorName && (
+                <button type="button" onClick={() => startDoctor()}>
+                  Add doctor
+                </button>
+              )}
               {field("Requested delivery", "delivery", null, "datetime-local")}
               {items()}
               {quote && <Lines quote={quote} />}
@@ -2131,8 +2157,8 @@ function RecordPanel(props) {
       {newProfile !== null && (
         <RecordPanel
           {...props}
-          kind={k === "Calls" ? "Doctors" : "Customers"}
-          d={newProfile}
+          kind={newProfile.kind}
+          d={newProfile.fields}
           open={() => showProfile(null)}
           onProfileSaved={selectNewProfile}
         />

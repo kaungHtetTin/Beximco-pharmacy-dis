@@ -230,11 +230,17 @@ function handle($u, $action, $d)
         in_array($d["payment"], ["Cash", "Credit", "Consignment"]) &&
             in_array($d["paid"], ["Paid", "Unpaid", "Partially paid"]),
     );
+    $doctor = null;
+    if (isset($d["doctorId"])) {
+        $doctor = record($d["doctorId"], "Doctors");
+        check($doctor["owner"] === $c, "Doctor unavailable");
+    }
     $p += [
         "payment" => $d["payment"],
         "paid" => $d["paid"],
         "due" => $d["payment"] === "Credit" ? validDate($d["due"]) : "",
-        "doctorName" => strval($d["doctorName"] ?? ""),
+        "doctorId" => $doctor["id"] ?? null,
+        "doctorName" => $doctor["name"] ?? strval($d["doctorName"] ?? ""),
         "delivery" => validDate($d["delivery"], "Y-m-d\TH:i"),
         "rep" => $u["name"],
         "status" => "Pending",
