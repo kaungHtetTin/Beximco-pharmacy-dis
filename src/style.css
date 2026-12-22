@@ -754,6 +754,17 @@ footer {
   display: grid;
   place-items: center;
 }
+.login:has(form) {
+  position: relative;
+  padding-block: calc(60px + env(safe-area-inset-top)) 60px;
+}
+.login .mode-toggle {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+  width: 40px;
+  min-height: 40px;
+}
 .login form {
   width: min(390px, 95vw);
   padding: 30px;

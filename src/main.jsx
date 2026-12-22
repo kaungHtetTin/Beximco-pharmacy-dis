@@ -210,6 +210,7 @@ function App() {
   if (!data || !data.me)
     return (
       <main className="login">
+        <ThemeToggle />
         <form
           className="card stack"
           onSubmit={(e) => {
