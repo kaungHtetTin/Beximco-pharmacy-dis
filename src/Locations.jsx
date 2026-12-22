@@ -106,6 +106,16 @@ function points(rows, preview) {
     });
   });
 }
+export function mpoDistance(record) {
+  const pins = points([record], false);
+  if (pins.length !== 2) return null;
+  const metres = L.latLng(pins[0].coords).distanceTo(pins[1].coords);
+  if (!Number.isFinite(metres)) return null;
+  return metres < 1000
+    ? Math.round(metres) + " m"
+    : (metres / 1000).toFixed(2) + " km";
+}
+
 function googleMaps(gps) {
   return (
     "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(gps)
@@ -123,10 +133,16 @@ function MapPanel({ pins }) {
       if (!grouped.has(key)) grouped.set(key, []);
       grouped.get(key).push(p);
     }
-    map.fitBounds(
-      [...grouped.values()].map((g) => g[0].coords),
-      { padding: [30, 30], maxZoom: 16 },
-    );
+    const positions = [...grouped.values()].map((g) => g[0].coords);
+    if (positions.length === 2) {
+      L.polyline(positions, {
+        color: "#284b7a",
+        weight: 3,
+        dashArray: "6 6",
+        interactive: false,
+      }).addTo(map);
+    }
+    map.fitBounds(positions, { padding: [30, 30], maxZoom: 16 });
     const tiles = L.tileLayer(
       "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {
@@ -176,8 +192,23 @@ export function Locations({ rows, preview = false }) {
   const [open, setOpen] = useState(false);
   const pins = points(rows, preview);
   if (!pins.length) return null;
+  const distance = mpoDistance(rows[0]);
   return (
     <div className="gps-block">
+      {distance && (
+        <div className="between box" aria-live="polite">
+          <span>
+            {preview ? "Preview · " : ""}MPO to{" "}
+            {rows[0].kind === "Calls" ? "clinic" : "customer"}
+            <sub>Straight-line distance</sub>
+          </span>
+          <strong
+            style={{ color: "var(--blue)", whiteSpace: "nowrap", fontSize: 16 }}
+          >
+            {distance}
+          </strong>
+        </div>
+      )}
       {pins.map((p) => (
         <a
           key={p.label}

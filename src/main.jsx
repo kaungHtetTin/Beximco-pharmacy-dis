@@ -1,4 +1,9 @@
-import { Locations, RepPosition, devicePosition } from "./Locations";
+import {
+  Locations,
+  RepPosition,
+  devicePosition,
+  mpoDistance,
+} from "./Locations";
 import PasswordField from "./PasswordField";
 import { Avatar, ProfileFields } from "./Profile";
 import SearchSelect from "./SearchSelect";
@@ -639,6 +644,10 @@ function Table({
   me,
   username = (x) => x,
 }) {
+  const showDistance =
+    me &&
+    me.role !== "Distributor" &&
+    ["Orders", "Visits", "Calls"].includes(page);
   let columns = {
     Orders: [
       "Order ID",
@@ -683,6 +692,7 @@ function Table({
     Customers: ["Customer", "Type", "Phone", "Address", "MPO"],
     Doctors: ["Doctor", "Speciality", "Clinic", "MPO"],
   }[page];
+  if (showDistance) columns.push("MPO distance");
   return (
     <div className="scroll">
       <table>
@@ -780,6 +790,7 @@ function Table({
               case "Doctors":
                 values = [r.name, r.speciality, r.clinic, r.owner];
             }
+            if (showDistance) values.push(mpoDistance(r));
             function click() {
               if (page === "Targets" && office)
                 add("Targets", { ...r, owner: r.code });
