@@ -34,8 +34,8 @@ export default function SearchSelect({
   if (onCreate && !matches.length) {
     const name = query.trim();
     matches.push({
-      value: "new-customer",
-      label: name ? "＋ Add customer “" + name + "”" : "＋ Add customer",
+      value: "create-record",
+      label: "＋ Add " + label.toLowerCase() + (name ? " “" + name + "”" : ""),
       createName: name,
     });
   }

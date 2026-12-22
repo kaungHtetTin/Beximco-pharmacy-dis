@@ -1197,8 +1197,8 @@ function RecordPanel(props) {
     done,
   } = props;
   const headingId = React.useId();
-  const [newCustomer, showCustomer] = state(null);
-  const [createdCustomers, rememberCustomers] = state([]);
+  const [newProfile, showProfile] = state(null);
+  const [createdProfiles, rememberProfiles] = state([]);
   const [d, set] = state(() =>
     k === "Filters"
       ? period
@@ -1301,7 +1301,11 @@ function RecordPanel(props) {
           disabled={disabled}
           required={attrs.required}
           onCreate={
-            key === "customerId" && k === "Orders" ? startCustomer : undefined
+            key === "customerId" && k === "Orders"
+              ? startCustomer
+              : key === "doctor" && k === "Calls"
+                ? startDoctor
+                : undefined
           }
           all={k === "Filters"}
         />
@@ -1474,8 +1478,8 @@ function RecordPanel(props) {
         preview: quote?.lines,
       });
       if (!x.result) throw Error("Sign in again");
-      if (props.onCustomerSaved) {
-        props.onCustomerSaved({
+      if (props.onProfileSaved) {
+        props.onProfileSaved({
           ...d,
           id: Number(x.result),
           name: d.name.trim(),
@@ -1519,16 +1523,25 @@ function RecordPanel(props) {
   );
   function startCustomer(search = "") {
     const phone = /^[+၀-၉0-9() -]+$/.test(search);
-    showCustomer(phone ? { phone: search } : { name: search });
+    showProfile(phone ? { phone: search } : { name: search });
   }
-  function selectNewCustomer(customer) {
-    rememberCustomers((items) => [customer, ...items]);
-    edit({ customerId: customer.id, gps: d.customerId ? "" : d.gps });
-    showCustomer(null);
+  function startDoctor(name = "") {
+    showProfile({ name, gps: d.doctor ? "" : d.gps || "" });
+  }
+  function profileOptions(kind) {
+    const saved = list(kind);
+    const known = new Set(saved.map((row) => row.id));
+    return [...createdProfiles.filter((row) => !known.has(row.id)), ...saved];
+  }
+  function selectNewProfile(profile) {
+    rememberProfiles((items) => [profile, ...items]);
+    if (k === "Calls") edit({ doctor: profile.id, gps: profile.gps });
+    else edit({ customerId: profile.id, gps: d.customerId ? "" : d.gps });
+    showProfile(null);
     props.refresh();
   }
   let body,
-    saveLabel = props.onCustomerSaved ? "Save & select" : "Save",
+    saveLabel = props.onProfileSaved ? "Save & select" : "Save",
     title =
       {
         Users: d.editing ? "Edit user" : "Add user",
@@ -1807,25 +1820,18 @@ function RecordPanel(props) {
       );
       break;
     case "Calls": {
-      let doc = list("Doctors").find((x) => x.id == d.doctor);
+      const doctors = profileOptions("Doctors");
+      const doc = doctors.find((x) => x.id == d.doctor);
       body = (
         <>
-          {field(
-            "Doctor",
-            "doctor",
-            options(list("Doctors")),
-            null,
-            true,
-            d,
-            [],
-            (v) =>
-              edit({
-                doctor: v,
-                gps: list("Doctors").find((x) => x.id == v)?.gps,
-              }),
+          {field("Doctor", "doctor", options(doctors), null, true, d, [], (v) =>
+            edit({
+              doctor: Number(v),
+              gps: doctors.find((x) => x.id == v)?.gps,
+            }),
           )}
           {!doc && (
-            <button type="button" onClick={() => add("Doctors")}>
+            <button type="button" onClick={() => startDoctor()}>
               Add doctor
             </button>
           )}
@@ -1866,9 +1872,7 @@ function RecordPanel(props) {
       break;
     case "Orders":
     case "Visits": {
-      const customers = list("Customers");
-      const known = new Set(customers.map((c) => c.id));
-      customers.unshift(...createdCustomers.filter((c) => !known.has(c.id)));
+      const customers = profileOptions("Customers");
       let shop = customers.find((x) => x.id == d.customerId);
       title =
         k === "Orders"
@@ -2125,13 +2129,13 @@ function RecordPanel(props) {
           )}
         </form>
       </dialog>
-      {newCustomer !== null && (
+      {newProfile !== null && (
         <RecordPanel
           {...props}
-          kind="Customers"
-          d={newCustomer}
-          open={() => showCustomer(null)}
-          onCustomerSaved={selectNewCustomer}
+          kind={k === "Calls" ? "Doctors" : "Customers"}
+          d={newProfile}
+          open={() => showProfile(null)}
+          onProfileSaved={selectNewProfile}
         />
       )}
     </>
