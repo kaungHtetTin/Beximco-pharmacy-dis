@@ -167,7 +167,24 @@ try {
             $o["status"] === "Partially returned",
     );
     check(array_column($o["events"], "amount") === [152000, 15200, 76000]);
-    handle($rep, "Visits", ["customerId" => $shop, "gps" => $gps]);
+    $visit = handle($rep, "Visits", ["customerId" => $shop, "gps" => $gps]);
+    check(record($visit, "Visits")["address"] === $original["address"]);
+    $changes = [
+        "customerId" => $shop,
+        "address" => "မြန်မာလမ်း",
+        "phone" => "0900012",
+        "gps" => "16.83,96.15",
+    ];
+    $visit = handle($rep, "Visits", $changes);
+    $snapshot = record($visit, "Visits");
+    foreach ($changes as $key => $expected) {
+        check($snapshot[$key] === $expected);
+    }
+    check(record($shop, "Customers") === $original);
+    denied(
+        fn() => handle($rep, "Visits", array_replace($changes, ["gps" => ""])),
+    );
+    denied(fn() => handle(account("Y-112"), "Visits", $changes));
     handle($rep, "Calls", [
         "doctor" => $doc,
         "gps" => $gps,

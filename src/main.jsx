@@ -1553,17 +1553,13 @@ function RecordPanel(props) {
   }
   function selectCustomer(customer, created = false) {
     if (!customer) return;
-    if (k === "Orders") {
-      edit({
-        customerId: customer.id,
-        address: customer.address ?? "",
-        phone: customer.phone ?? "",
-        gps: customer.gps ?? "",
-      });
-      return;
-    }
-    const draftGps = created && !d.customerId ? d.gps : "";
-    edit({ customerId: customer.id, gps: draftGps || customer.gps || "" });
+    const draftGps = k === "Visits" && created && !d.customerId ? d.gps : "";
+    edit({
+      customerId: customer.id,
+      address: customer.address ?? "",
+      phone: customer.phone ?? "",
+      gps: draftGps || customer.gps || "",
+    });
   }
   function selectNewProfile(profile) {
     rememberProfiles((items) => [
@@ -1955,18 +1951,17 @@ function RecordPanel(props) {
               Add customer
             </button>
           )}
-          {shop && k === "Visits" && (
-            <sub>
-              {shop.type} · {shop.address} {shop.phone}
-            </sub>
-          )}
-          {shop && k === "Orders" && (
+          {shop && (
             <>
               <sub>
-                Delivery details are shared with the distributor. Changes apply
-                only to this order.
+                {k === "Visits"
+                  ? shop.type + " · Changes apply only to this visit."
+                  : "Delivery details are shared with the distributor. Changes apply only to this order."}
               </sub>
-              {note("Delivery address", "address")}
+              {note(
+                k === "Visits" ? "Visit address" : "Delivery address",
+                "address",
+              )}
               {field("Phone number", "phone", null, "tel", false)}
               <button type="button" onClick={() => selectCustomer(shop)}>
                 Restore customer details
