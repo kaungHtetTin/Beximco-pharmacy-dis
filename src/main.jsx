@@ -1,3 +1,4 @@
+import PasswordField from "./PasswordField";
 import { Avatar, ProfileFields } from "./Profile";
 import SearchSelect from "./SearchSelect";
 import React, { useState as state, useEffect as effect } from "react";
@@ -181,15 +182,12 @@ function App() {
             Account code
             <input name="code" autoComplete="username" required />
           </label>
-          <label>
-            Password
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </label>
+          <PasswordField
+            label="Password"
+            name="password"
+            autoComplete="current-password"
+            required
+          />
           <button className="primary" disabled={busy}>
             Sign in
           </button>
@@ -1789,13 +1787,18 @@ function RecordPanel(props) {
             d.editing,
           )}
           {d.role === "MPO" && field("Territory manager", "tm", opts("TM"))}
-          {field(
-            d.editing ? "New password (optional)" : "Password (10+ characters)",
-            "password",
-            null,
-            "password",
-            !d.editing,
-          )}
+          <PasswordField
+            label={
+              d.editing
+                ? "New password (optional)"
+                : "Password (10+ characters)"
+            }
+            name="password"
+            autoComplete="new-password"
+            required={!d.editing}
+            value={d.password || ""}
+            onChange={(e) => edit({ password: e.target.value })}
+          />
         </>
       );
       break;

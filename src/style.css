@@ -1020,3 +1020,27 @@ dialog:has(.lookup) {
     padding: 6px;
   }
 }
+
+.password-field {
+  position: relative;
+  min-width: 0;
+}
+.password-field input {
+  padding-right: 46px;
+}
+.password-field input::-ms-reveal {
+  display: none;
+}
+.password-field button {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 42px;
+  height: 37px;
+  padding: 0;
+  border: 0;
+  color: #60738b;
+}
+.password-field button:hover {
+  color: var(--blue);
+}

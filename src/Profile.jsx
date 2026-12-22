@@ -1,3 +1,4 @@
+import PasswordField from "./PasswordField";
 import React, { useRef } from "react";
 import { Camera, KeyRound, Trash2 } from "lucide-react";
 
@@ -69,20 +70,17 @@ export function ProfileFields({ passwordOnly, me, d, edit, busy, wait, err }) {
   }
   function password(label, key, autoComplete) {
     return (
-      <label>
-        {label}
-        <input
-          type="password"
-          autoComplete={autoComplete}
-          value={d[key] || ""}
-          onChange={(e) => edit({ [key]: e.target.value })}
-          name={key}
-          required={
-            passwordOnly ||
-            !!(d.currentPassword || d.newPassword || d.confirmPassword)
-          }
-        />
-      </label>
+      <PasswordField
+        label={label}
+        autoComplete={autoComplete}
+        value={d[key] || ""}
+        onChange={(e) => edit({ [key]: e.target.value })}
+        name={key}
+        required={
+          passwordOnly ||
+          !!(d.currentPassword || d.newPassword || d.confirmPassword)
+        }
+      />
     );
   }
   const fields = (
