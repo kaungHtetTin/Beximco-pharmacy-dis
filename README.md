@@ -12,7 +12,7 @@ Use the Demo workspace selector at the bottom of the sidebar. On mobile, open th
 4. In New order choose GHI, a customer and a requested date/time. Try Paracetamol 500 mg with 19 Box and another line of 10 Strip. The combined quantity reaches the 20 Box tier. Review the calculated gifts and total. Credit requires a due date. Submit and open Sales orders. Pending orders can be edited or cancelled.
 5. Switch to Distributor (GHI). Open the order, record quantities and leave the rest open or cancel the remainder. Open it again to return paid or free items. Only record free goods actually received. Office and MPO get in-app updates on refresh or within the 30-second foreground poll.
 6. Switch to TM for team reports. Use the right drawer to choose a date range. Performance counts distinct customer IDs over the selected period. The target page calculates net sales on the dates of deliveries and returns in Asia/Yangon. Returns after month-end reduce the later month. The dashboard status chart groups partial deliveries with pending orders. Daily order amounts use the original order date and exclude cancelled orders.
-7. Doctor calls record promoted medicines, materials and samples issued. Sample receipts are independent. Payment fields are informational. No collection ledger, sample balances, inventory accounting or external push service is included.
+7. Selecting a doctor fills speciality, clinic name and GPS. Edits apply only to the current report. Use Restore doctor details to reload the profile. Doctor calls record promoted medicines, materials and samples issued. Sample receipts are independent. Payment fields are informational. No collection ledger, sample balances, inventory accounting or external push service is included.
 
 ## Local installation
 

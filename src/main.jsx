@@ -1367,7 +1367,9 @@ function RecordPanel(props) {
                 locate(false);
                 err("");
                 set((prev) =>
-                  prev.customerId === d.customerId && prev.gps === d.gps
+                  prev.customerId === d.customerId &&
+                  prev.doctor === d.doctor &&
+                  prev.gps === d.gps
                     ? {
                         ...prev,
                         gps: p.coords.latitude + "," + p.coords.longitude,
@@ -1561,12 +1563,40 @@ function RecordPanel(props) {
       gps: draftGps || customer.gps || "",
     });
   }
+  function doctorFields() {
+    return (
+      <>
+        {field("Speciality", "speciality", [
+          "Phys",
+          "Cardio",
+          "Nephro",
+          "Uro",
+          "Neuro",
+          "Ortho",
+          "Dental",
+          "GP",
+          "Endocrine",
+          "Rehab",
+        ])}
+        {field("Clinic name", "clinic")}
+      </>
+    );
+  }
+  function selectCallDoctor(doc) {
+    if (!doc) return;
+    edit({
+      doctor: doc.id,
+      speciality: doc.speciality,
+      clinic: doc.clinic,
+      gps: doc.gps,
+    });
+  }
   function selectNewProfile(profile) {
     rememberProfiles((items) => [
       { ...profile, kind: newProfile.kind },
       ...items,
     ]);
-    if (k === "Calls") edit({ doctor: profile.id, gps: profile.gps });
+    if (k === "Calls") selectCallDoctor(profile);
     else if (newProfile.kind === "Doctors")
       edit({ doctorId: profile.id, doctorName: profile.name });
     else selectCustomer(profile, true);
@@ -1835,19 +1865,7 @@ function RecordPanel(props) {
       body = (
         <>
           {field("Doctor name", "name")}
-          {field("Speciality", "speciality", [
-            "Phys",
-            "Cardio",
-            "Nephro",
-            "Uro",
-            "Neuro",
-            "Ortho",
-            "Dental",
-            "GP",
-            "Endocrine",
-            "Rehab",
-          ])}
-          {field("Clinic name", "clinic")}
+          {doctorFields()}
           {gps()}
         </>
       );
@@ -1858,10 +1876,7 @@ function RecordPanel(props) {
       body = (
         <>
           {field("Doctor", "doctor", options(doctors), null, true, d, [], (v) =>
-            edit({
-              doctor: Number(v),
-              gps: doctors.find((x) => x.id == v)?.gps,
-            }),
+            selectCallDoctor(doctors.find((x) => x.id == v)),
           )}
           {!doc && (
             <button type="button" onClick={() => startDoctor()}>
@@ -1869,9 +1884,13 @@ function RecordPanel(props) {
             </button>
           )}
           {doc && (
-            <p>
-              {doc.speciality} · {doc.clinic}
-            </p>
+            <>
+              <sub>Changes apply only to this doctor call.</sub>
+              {doctorFields()}
+              <button type="button" onClick={() => selectCallDoctor(doc)}>
+                Restore doctor details
+              </button>
+            </>
           )}
           {gps()}
           <SearchSelect

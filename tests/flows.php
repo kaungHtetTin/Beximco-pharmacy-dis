@@ -185,13 +185,34 @@ try {
         fn() => handle($rep, "Visits", array_replace($changes, ["gps" => ""])),
     );
     denied(fn() => handle(account("Y-112"), "Visits", $changes));
-    handle($rep, "Calls", [
+    $call = [
         "doctor" => $doc,
         "gps" => $gps,
         "materials" => ["Sample"],
         "items" => $d["items"],
         "promoted" => [$id],
-    ]);
+    ];
+    $profile = record($doc, "Doctors");
+    $baseline = record(handle($rep, "Calls", $call), "Calls");
+    check(
+        $baseline["clinic"] === $profile["clinic"] &&
+            $baseline["speciality"] === $profile["speciality"],
+    );
+    $overrides = [
+        "clinic" => "မြို့မဆေးခန်း",
+        "speciality" => "Neuro",
+        "gps" => "16.73,96.12",
+    ];
+    $savedCall = record(handle($rep, "Calls", $overrides + $call), "Calls");
+    foreach ($overrides as $key => $value) {
+        check($savedCall[$key] === $value);
+    }
+    check(record($doc, "Doctors") === $profile);
+    check(record($baseline["id"], "Calls") === $baseline);
+    foreach (["clinic", "speciality", "gps"] as $key) {
+        denied(fn() => handle($rep, "Calls", [$key => ""] + $call));
+    }
+    denied(fn() => handle(account("Y-112"), "Calls", $overrides + $call));
     handle($rep, "Samples", [
         "date" => date("Y-m-d"),
         "source" => "HQ",

@@ -176,8 +176,10 @@ function handle($u, $action, $d)
         return save($action, $c, [
             "doctor" => $doc["id"],
             "name" => $doc["name"],
-            "clinic" => $doc["clinic"],
-            "speciality" => $doc["speciality"],
+            "clinic" => requiredText($d["clinic"] ?? $doc["clinic"]),
+            "speciality" => requiredText(
+                $d["speciality"] ?? $doc["speciality"],
+            ),
             "gps" => location($d),
             "promoted" => $promoted,
             "materials" => $m,
