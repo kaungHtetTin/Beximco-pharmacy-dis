@@ -67,6 +67,8 @@ try {
     $shop = handle($rep, "Customers", [
         "name" => "ဆေးဆိုင်",
         "type" => "Pharmacy",
+        "address" => "Original street",
+        "phone" => "0912345",
         "gps" => $gps,
     ]);
     $d = [
@@ -108,19 +110,35 @@ try {
     ]);
     denied(fn() => handle($rep, "Orders", $d + ["doctorId" => $foreign]));
     $d += ["doctorId" => $doc, "doctorName" => "Incorrect"];
+    $d += [
+        "address" => "Delivery street",
+        "phone" => "0987654",
+        "gps" => "16.91,96.22",
+    ];
     $order = handle($rep, "Orders", $d);
     $saved = record($order, "Orders");
     check(
         $saved["doctorName"] === "Test" &&
             $saved["doctorId"] === $doc &&
-            $saved["gps"] === "",
+            $saved["gps"] === "16.91,96.22" &&
+            $saved["address"] === "Delivery street" &&
+            $saved["phone"] === "0987654",
     );
     $p = record($id, "Products");
     $p["units"][0]["price"] = 5000;
     handle($hq, "Products", $p);
     $d += ["id" => $order, "version" => 1];
     check(handle($rep, "quote", $d)["total"] === 534800);
+    $d["gps"] = "";
+    $d["address"] = "New delivery street";
+    $d["phone"] = "";
     handle($rep, "Orders", $d);
+    $original = record($shop, "Customers");
+    check(
+        $original["gps"] === $gps &&
+            $original["address"] === "Original street" &&
+            $original["phone"] === "0912345",
+    );
     denied(
         fn() => handle(account("Y-112"), "cancel", [
             "id" => $order,
@@ -169,7 +187,11 @@ try {
                 !isset($r["catalog"]),
         );
         if ($r["id"] === $order) {
-            check($r["gps"] === "");
+            check(
+                $r["gps"] === "" &&
+                    $r["address"] === "New delivery street" &&
+                    $r["phone"] === "",
+            );
         }
     }
     foreach (scope(account("Y-112"))["rows"] as $r) {

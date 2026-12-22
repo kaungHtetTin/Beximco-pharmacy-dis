@@ -1366,7 +1366,14 @@ function RecordPanel(props) {
               (p) => {
                 locate(false);
                 err("");
-                edit({ gps: p.coords.latitude + "," + p.coords.longitude });
+                set((prev) =>
+                  prev.customerId === d.customerId && prev.gps === d.gps
+                    ? {
+                        ...prev,
+                        gps: p.coords.latitude + "," + p.coords.longitude,
+                      }
+                    : prev,
+                );
               },
               () => {
                 locate(false);
@@ -1544,6 +1551,20 @@ function RecordPanel(props) {
       ...saved,
     ];
   }
+  function selectCustomer(customer, created = false) {
+    if (!customer) return;
+    if (k === "Orders") {
+      edit({
+        customerId: customer.id,
+        address: customer.address ?? "",
+        phone: customer.phone ?? "",
+        gps: customer.gps ?? "",
+      });
+      return;
+    }
+    const draftGps = created && !d.customerId ? d.gps : "";
+    edit({ customerId: customer.id, gps: draftGps || customer.gps || "" });
+  }
   function selectNewProfile(profile) {
     rememberProfiles((items) => [
       { ...profile, kind: newProfile.kind },
@@ -1552,13 +1573,7 @@ function RecordPanel(props) {
     if (k === "Calls") edit({ doctor: profile.id, gps: profile.gps });
     else if (newProfile.kind === "Doctors")
       edit({ doctorId: profile.id, doctorName: profile.name });
-    else {
-      const draftGps = d.customerId ? "" : d.gps;
-      edit({
-        customerId: profile.id,
-        gps: k === "Visits" ? draftGps || profile.gps || "" : draftGps,
-      });
-    }
+    else selectCustomer(profile, true);
     showProfile(null);
     props.refresh();
   }
@@ -1933,27 +1948,30 @@ function RecordPanel(props) {
             true,
             d,
             [],
-            (v) =>
-              edit({
-                customerId: Number(v),
-                gps:
-                  k === "Visits" ? customers.find((x) => x.id == v)?.gps : "",
-              }),
+            (v) => selectCustomer(customers.find((x) => x.id == v)),
           )}
           {!shop && (
             <button type="button" onClick={() => startCustomer()}>
               Add customer
             </button>
           )}
-          {shop && (
+          {shop && k === "Visits" && (
             <sub>
               {shop.type} · {shop.address} {shop.phone}
             </sub>
           )}
-          {shop?.gps && k === "Orders" && (
-            <button type="button" onClick={() => edit({ gps: shop.gps })}>
-              Attach saved location
-            </button>
+          {shop && k === "Orders" && (
+            <>
+              <sub>
+                Delivery details are shared with the distributor. Changes apply
+                only to this order.
+              </sub>
+              {note("Delivery address", "address")}
+              {field("Phone number", "phone", null, "tel", false)}
+              <button type="button" onClick={() => selectCustomer(shop)}>
+                Restore customer details
+              </button>
+            </>
           )}
           {gps(k === "Orders")}
           {k === "Orders" && (

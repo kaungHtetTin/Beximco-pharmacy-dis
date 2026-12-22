@@ -230,6 +230,13 @@ function handle($u, $action, $d)
         in_array($d["payment"], ["Cash", "Credit", "Consignment"]) &&
             in_array($d["paid"], ["Paid", "Unpaid", "Partially paid"]),
     );
+    // Use editable delivery details only on the order snapshot.
+    foreach (["address", "phone"] as $field) {
+        if (array_key_exists($field, $d)) {
+            check(is_string($d[$field]), "Invalid delivery details");
+            $p[$field] = trim($d[$field]);
+        }
+    }
     $doctor = null;
     if (isset($d["doctorId"])) {
         $doctor = record($d["doctorId"], "Doctors");
