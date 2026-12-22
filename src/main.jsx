@@ -1196,6 +1196,9 @@ function RecordPanel(props) {
     add,
     done,
   } = props;
+  const headingId = React.useId();
+  const [newCustomer, showCustomer] = state(null);
+  const [createdCustomers, rememberCustomers] = state([]);
   const [d, set] = state(() =>
     k === "Filters"
       ? period
@@ -1297,6 +1300,9 @@ function RecordPanel(props) {
           onSelect={(v) => (onChange ? onChange(v) : update([...path, key], v))}
           disabled={disabled}
           required={attrs.required}
+          onCreate={
+            key === "customerId" && k === "Orders" ? startCustomer : undefined
+          }
           all={k === "Filters"}
         />
       );
@@ -1468,6 +1474,14 @@ function RecordPanel(props) {
         preview: quote?.lines,
       });
       if (!x.result) throw Error("Sign in again");
+      if (props.onCustomerSaved) {
+        props.onCustomerSaved({
+          ...d,
+          id: Number(x.result),
+          name: d.name.trim(),
+        });
+        return;
+      }
       await done(
         k === "Orders"
           ? "Order saved"
@@ -1503,8 +1517,18 @@ function RecordPanel(props) {
       ))}
     </div>
   );
+  function startCustomer(search = "") {
+    const phone = /^[+၀-၉0-9() -]+$/.test(search);
+    showCustomer(phone ? { phone: search } : { name: search });
+  }
+  function selectNewCustomer(customer) {
+    rememberCustomers((items) => [customer, ...items]);
+    edit({ customerId: customer.id, gps: d.customerId ? "" : d.gps });
+    showCustomer(null);
+    props.refresh();
+  }
   let body,
-    saveLabel = "Save",
+    saveLabel = props.onCustomerSaved ? "Save & select" : "Save",
     title =
       {
         Users: d.editing ? "Edit user" : "Add user",
@@ -1842,7 +1866,10 @@ function RecordPanel(props) {
       break;
     case "Orders":
     case "Visits": {
-      let shop = list("Customers").find((x) => x.id == d.customerId);
+      const customers = list("Customers");
+      const known = new Set(customers.map((c) => c.id));
+      customers.unshift(...createdCustomers.filter((c) => !known.has(c.id)));
+      let shop = customers.find((x) => x.id == d.customerId);
       title =
         k === "Orders"
           ? d.id
@@ -1870,14 +1897,14 @@ function RecordPanel(props) {
           {field(
             "Customer",
             "customerId",
-            options(list("Customers")),
+            options(customers),
             null,
             true,
             d,
             [],
             (v) =>
               edit({
-                customerId: v,
+                customerId: Number(v),
                 gps:
                   k === "Visits"
                     ? list("Customers").find((x) => x.id == v)?.gps
@@ -1885,7 +1912,12 @@ function RecordPanel(props) {
               }),
           )}
           {!shop && (
-            <button type="button" onClick={() => add("Customers")}>
+            <button
+              type="button"
+              onClick={() =>
+                k === "Orders" ? startCustomer() : add("Customers")
+              }
+            >
               Add customer
             </button>
           )}
@@ -2020,78 +2052,89 @@ function RecordPanel(props) {
     if (!busy) open(null);
   }
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="panel-heading"
-      className={drawer ? "side-dialog" : "record-dialog"}
-      onCancel={(event) => {
-        event.preventDefault();
-        dismiss();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) dismiss();
-      }}
-    >
-      <form className="panel-form" onSubmit={submit}>
-        <div className="bar">
-          <h2 id="panel-heading">{title}</h2>
-          <button
-            type="button"
-            className="bare"
-            aria-label="Close"
-            disabled={busy}
-            onClick={dismiss}
-          >
-            <X />
-          </button>
-        </div>
-        <section className="stack">
-          {body}
-          {["Products", "Users"].includes(k) && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={!!d.active}
-                onChange={(e) => edit({ active: e.target.checked })}
-              />
-              Active
-            </label>
-          )}
-        </section>
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
-        {!["Detail", "Notifications"].includes(k) && (
-          <footer>
+    <>
+      <dialog
+        ref={dialog}
+        aria-labelledby={headingId}
+        className={drawer ? "side-dialog" : "record-dialog"}
+        onCancel={(event) => {
+          event.preventDefault();
+          dismiss();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dismiss();
+        }}
+      >
+        <form className="panel-form" onSubmit={submit}>
+          <div className="bar">
+            <h2 id={headingId}>{title}</h2>
             <button
               type="button"
+              className="bare"
+              aria-label="Close"
               disabled={busy}
-              onClick={() => {
-                if (k === "Filters") {
-                  filter({});
-                  resetPage();
+              onClick={dismiss}
+            >
+              <X />
+            </button>
+          </div>
+          <section className="stack">
+            {body}
+            {["Products", "Users"].includes(k) && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!d.active}
+                  onChange={(e) => edit({ active: e.target.checked })}
+                />
+                Active
+              </label>
+            )}
+          </section>
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          {!["Detail", "Notifications"].includes(k) && (
+            <footer>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (k === "Filters") {
+                    filter({});
+                    resetPage();
+                  }
+                  open(null);
+                }}
+              >
+                {k === "Filters" ? "Reset" : "Close"}
+              </button>
+              <button
+                className="primary"
+                disabled={
+                  busy ||
+                  loc ||
+                  (k === "Orders" && quote?.signature !== signature)
                 }
-                open(null);
-              }}
-            >
-              {k === "Filters" ? "Reset" : "Close"}
-            </button>
-            <button
-              className="primary"
-              disabled={
-                busy ||
-                loc ||
-                (k === "Orders" && quote?.signature !== signature)
-              }
-            >
-              {saveLabel}
-            </button>
-          </footer>
-        )}
-      </form>
-    </dialog>
+              >
+                {saveLabel}
+              </button>
+            </footer>
+          )}
+        </form>
+      </dialog>
+      {newCustomer !== null && (
+        <RecordPanel
+          {...props}
+          kind="Customers"
+          d={newCustomer}
+          open={() => showCustomer(null)}
+          onCustomerSaved={selectNewCustomer}
+        />
+      )}
+    </>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);

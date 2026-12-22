@@ -8,12 +8,14 @@ export default function SearchSelect({
   choices,
   value,
   onSelect,
+  onCreate,
   required,
   disabled,
   multiple = false,
   all = false,
 }) {
   const id = useId();
+  const [query, setQuery] = useState("");
   const [portal, setPortal] = useState(null);
   const options = choices.map((entry) => {
     const [key, name, extra = ""] = Array.isArray(entry)
@@ -25,6 +27,18 @@ export default function SearchSelect({
       search: normalize(name + " " + extra),
     };
   });
+  const words = normalize(query).split(/\s+/);
+  const matches = options.filter((option) =>
+    words.every((word) => option.search.includes(word)),
+  );
+  if (onCreate && !matches.length) {
+    const name = query.trim();
+    matches.push({
+      value: "new-customer",
+      label: name ? "＋ Add customer “" + name + "”" : "＋ Add customer",
+      createName: name,
+    });
+  }
   const selected = multiple
     ? (value ?? [])
         .map((key) => options.find((o) => o.value === String(key)))
@@ -37,12 +51,16 @@ export default function SearchSelect({
         inputId={id}
         classNamePrefix="lookup"
         aria-label={label}
-        options={options}
+        options={matches}
+        inputValue={query}
+        onInputChange={setQuery}
         value={selected}
         onChange={(choice) =>
-          onSelect(
-            multiple ? choice.map((o) => o.value) : (choice?.value ?? ""),
-          )
+          choice?.createName !== undefined
+            ? onCreate(choice.createName)
+            : onSelect(
+                multiple ? choice.map((o) => o.value) : (choice?.value ?? ""),
+              )
         }
         isDisabled={disabled}
         isClearable={!required}
@@ -50,11 +68,7 @@ export default function SearchSelect({
         isMulti={multiple}
         isSearchable
         placeholder={all ? "All" : "Search and select…"}
-        filterOption={({ data }, input) =>
-          normalize(input)
-            .split(/\s+/)
-            .every((word) => data.search.includes(word))
-        }
+        filterOption={null}
         noOptionsMessage={({ inputValue }) =>
           inputValue ? "No matching results" : "No options available"
         }
