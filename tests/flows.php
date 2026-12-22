@@ -1,0 +1,168 @@
+<?php
+require __DIR__ . "/../app/Controller.php";
+check(getenv("DEMO") === "1", "Use an isolated demo database");
+function denied($fn)
+{
+    try {
+        $fn();
+    } catch (DomainException) {
+        return;
+    }
+    throw new Exception("Expected rejection");
+}
+$db->beginTransaction();
+try {
+    $rep = account("Y-111");
+    $hq = account("HQ");
+    $dis = account("GHI");
+    $tm = account("Y-110");
+    $code = bin2hex(random_bytes(3));
+    function make($code, $dist)
+    {
+        global $hq;
+        return handle($hq, "Products", [
+            "active" => true,
+            "code" => $code,
+            "name" => $code,
+            "dist" => $dist,
+            "units" => [
+                [
+                    "unit" => "Strip",
+                    "factor" => 1,
+                    "price" => 1800,
+                    "discount" => 0,
+                ],
+                [
+                    "unit" => "Box",
+                    "factor" => 10,
+                    "price" => 16000,
+                    "discount" => 5,
+                ],
+            ],
+        ]);
+    }
+    $gift = make("G$code", "GHI");
+    $wrong = make("W$code", "JDS");
+    $id = make("A$code", "GHI");
+    $p = record($id, "Products");
+    $p["tiers"] = [
+        [
+            "buy" => 10,
+            "unit" => "Box",
+            "gifts" => [["product" => $wrong, "unit" => "Strip", "qty" => 1]],
+        ],
+        [
+            "buy" => 20,
+            "unit" => "Box",
+            "gifts" => [
+                ["product" => 0, "unit" => "Box", "qty" => 3],
+                ["product" => $gift, "unit" => "Strip", "qty" => 2],
+            ],
+        ],
+    ];
+    denied(fn() => handle($hq, "Products", $p));
+    $p["tiers"][0]["gifts"][0]["product"] = $gift;
+    handle($hq, "Products", $p);
+    $gps = "16.8,96.2";
+    $shop = handle($rep, "Customers", [
+        "name" => "ဆေးဆိုင်",
+        "type" => "Pharmacy",
+        "gps" => $gps,
+    ]);
+    $d = [
+        "dist" => "GHI",
+        "items" => [
+            ["product" => $id, "unit" => "Box", "qty" => 34],
+            ["product" => $id, "unit" => "Strip", "qty" => 10],
+        ],
+        "payment" => "Credit",
+        "due" => "2027-02-19",
+        "paid" => "Unpaid",
+        "customerId" => $shop,
+        "delivery" => "2027-01-15T12:30",
+    ];
+    $q = handle($rep, "quote", $d);
+    check(count($q["lines"]) === 4 && $q["total"] === 534800);
+    $p = record($id, "Products");
+    $p["method"] = "Cumulative";
+    handle($hq, "Products", $p);
+    $q = handle($rep, "quote", $d);
+    check(count($q["lines"]) === 5);
+    $d += ["confirmed" => $q["total"], "preview" => $q["lines"]];
+    denied(fn() => handle($rep, "Orders", array_replace($d, ["due" => ""])));
+    denied(
+        fn() => handle($rep, "Orders", array_replace($d, ["dist" => "JDS"])),
+    );
+    denied(fn() => handle($tm, "Orders", $d));
+    $order = handle($rep, "Orders", $d);
+    $p = record($id, "Products");
+    $p["units"][0]["price"] = 5000;
+    handle($hq, "Products", $p);
+    $d += ["id" => $order, "version" => 1];
+    check(handle($rep, "quote", $d)["total"] === 534800);
+    handle($rep, "Orders", $d);
+    denied(
+        fn() => handle(account("Y-112"), "cancel", [
+            "id" => $order,
+            "version" => 2,
+        ]),
+    );
+    $a = ["id" => $order, "version" => 2, "qtys" => [10, 0, 2]];
+    denied(fn() => handle(account("JDS"), "deliver", $a));
+    handle($dis, "deliver", $a);
+    denied(fn() => handle($dis, "deliver", $a));
+    $a["version"]++;
+    denied(fn() => handle($rep, "cancel", $a));
+    $a["qtys"] = [11];
+    $a["reason"] = "damaged";
+    denied(fn() => handle($dis, "return", $a));
+    $a["qtys"] = [1, 0, 1];
+    handle($dis, "return", $a);
+    $a["version"]++;
+    $a["qtys"] = [5];
+    $a["close"] = true;
+    handle($dis, "deliver", $a);
+    $o = record($order, "Orders");
+    check(
+        $o["lines"][0]["cancelled"] === 19 &&
+            $o["lines"][2]["returned"] === 1 &&
+            $o["status"] === "Partially returned",
+    );
+    check(array_column($o["events"], "amount") === [152000, 15200, 76000]);
+    handle($rep, "Visits", ["customerId" => $shop, "gps" => $gps]);
+    $doc = handle($rep, "Doctors", [
+        "name" => "Test",
+        "clinic" => "Clinic",
+        "speciality" => "GP",
+        "gps" => $gps,
+    ]);
+    handle($rep, "Calls", [
+        "doctor" => $doc,
+        "gps" => $gps,
+        "materials" => ["Sample"],
+        "items" => $d["items"],
+        "promoted" => [$id],
+    ]);
+    handle($rep, "Samples", [
+        "date" => date("Y-m-d"),
+        "source" => "HQ",
+        "items" => $d["items"],
+    ]);
+    foreach (scope($dis)["rows"] as $r) {
+        check(
+            in_array($r["kind"], ["Orders", "Products"]) &&
+                $r["dist"] === "GHI" &&
+                !isset($r["catalog"]),
+        );
+        if ($r["id"] === $order) {
+            check($r["gps"] === "");
+        }
+    }
+    foreach (scope(account("Y-112"))["rows"] as $r) {
+        check($r["owner"] !== "Y-111");
+    }
+    check(in_array($order, array_column(scope($tm)["rows"], "id")));
+    echo "Pricing, FOC, permissions, credit, snapshots, delivery, returns, visits, samples passed.\n";
+} finally {
+    $db->rollBack();
+}

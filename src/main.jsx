@@ -1,0 +1,2020 @@
+import React, { useState as state, useEffect as effect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LayoutDashboard,
+  ShoppingBag,
+  Pill,
+  Users,
+  MapPin,
+  Stethoscope,
+  PackageOpen,
+  Target,
+  ChartNoAxesColumn,
+  Contact,
+  Hospital,
+  Bell,
+  PanelLeft,
+  ChevronRight,
+  SlidersHorizontal,
+  Plus,
+  Search,
+  ArrowRight,
+  CalendarDays,
+  Truck,
+  Undo2,
+  X,
+  LogOut,
+  Check,
+  Trash2,
+  Navigation,
+  ChevronsUpDown,
+  ChevronDown,
+  ArrowUpRight,
+  ClipboardList,
+  PackageCheck,
+  Boxes,
+  Store,
+} from "lucide-react";
+import "./style.css";
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+const money = (n) => Number(n || 0).toLocaleString("en-US"),
+  sum = (a, fn) => a.reduce((s, r) => s + Number(fn(r)), 0);
+const day = (offset = 0) =>
+    new Date(Date.now() + 23400000 + offset * 86400000)
+      .toISOString()
+      .slice(0, 10),
+  today = day(),
+  month = today.slice(0, 7);
+const dateLabel = (d) =>
+  new Date(d.slice(0, 10) + "T12:00").toLocaleDateString("en-GB", {
+    month: "short",
+    day: "numeric",
+  });
+const orderId = (r) => "ORD-" + String(r.id).padStart(4, "0");
+const icons = {
+  Overview: LayoutDashboard,
+  Orders: ShoppingBag,
+  Products: Pill,
+  Customers: Store,
+  Doctors: Contact,
+  Visits: MapPin,
+  Calls: Stethoscope,
+  Samples: PackageOpen,
+  Performance: ChartNoAxesColumn,
+  Targets: Target,
+  Users: Users,
+};
+const names = {
+  Overview: "Overview",
+  Orders: "Sales orders",
+  Products: "Medicines",
+  Customers: "Customers",
+  Doctors: "Doctors",
+  Visits: "Visit reports",
+  Calls: "Doctor calls",
+  Samples: "Sample receipts",
+  Performance: "Performance",
+  Targets: "Monthly KPI",
+  Users: "User management",
+};
+const roles = {
+  HQ: "Office",
+  "Y-110": "TM",
+  "Y-111": "MPO",
+  GHI: "Distributor",
+};
+const colors = ["#2066ed", "#ffb337", "#20b8ab", "#a8b2c6"];
+const group = (r) =>
+  r.status === "Delivered"
+    ? 0
+    : r.status === "Cancelled"
+      ? 3
+      : r.status.includes("returned")
+        ? 2
+        : 1;
+const events = (orders) =>
+  orders.flatMap((o) => o.events.map((e) => ({ ...e, order: o })));
+const value = (ev, type) =>
+  sum(
+    ev.filter((e) => e.type === type),
+    (e) => e.amount,
+  );
+const total = (orders) =>
+  sum(
+    orders.filter((r) => r.status !== "Cancelled"),
+    (r) => r.total,
+  );
+const within = (d, f) =>
+  (!f.from || d.slice(0, 10) >= f.from) && (!f.to || d.slice(0, 10) <= f.to);
+async function api(action, data = {}) {
+  let r = await fetch("/api.php?route=" + action, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-App": "MedRoute" },
+    body: JSON.stringify({ ...data, action }),
+  });
+  let x = await r.json();
+  if (x.error) throw Error(x.error);
+  return x;
+}
+function Logo() {
+  return (
+    <div className="logo">
+      <img src="/icon192.png" />
+      Beximco Pharma
+    </div>
+  );
+}
+function App() {
+  const [data, set] = state(),
+    [error, err] = state(""),
+    [busy, wait] = state(false);
+  async function load(action = "state", d = {}) {
+    try {
+      let x = await api(action, d);
+      if (x.demo && !x.me && action === "state" && !sessionStorage.out)
+        x = await api("login", { code: "HQ", demo: true });
+      if (!x.me && !x.demo) sessionStorage.out = "1";
+      set(x);
+      err("");
+    } catch (e) {
+      err(e.message);
+    }
+  }
+  effect(() => {
+    load();
+    const id = setInterval(() => {
+      if (!document.hidden && !sessionStorage.out) load();
+    }, 30000);
+    return () => clearInterval(id);
+  }, []);
+  async function login(d) {
+    delete sessionStorage.out;
+    wait(true);
+    await load("login", d);
+    wait(false);
+  }
+  if (!data && !error)
+    return (
+      <main className="login">
+        <Logo />
+      </main>
+    );
+  if (!data || !data.me)
+    return (
+      <main className="login">
+        <form
+          className="card stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            login(Object.fromEntries(new FormData(e.target)));
+          }}
+        >
+          <Logo />
+          <h1>Sign in</h1>
+          <label>
+            Account code
+            <input name="code" required />
+          </label>
+          <label>
+            Password
+            <input name="password" type="password" required />
+          </label>
+          <button className="primary" disabled={busy}>
+            Sign in
+          </button>
+          {error && <p className="error">{error}</p>}
+          {data?.demo && (
+            <>
+              <small>Demo accounts</small>
+              {Object.entries(roles).map(([code, r]) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => login({ code, demo: true })}
+                >
+                  {r}
+                </button>
+              ))}
+            </>
+          )}
+        </form>
+      </main>
+    );
+  return (
+    <Workspace
+      key={data.me.code}
+      {...data}
+      refresh={load}
+      error={error}
+      login={login}
+      logout={() => {
+        sessionStorage.out = "1";
+        load("logout");
+      }}
+    />
+  );
+}
+function Workspace({
+  me,
+  users,
+  rows,
+  monthly,
+  demo,
+  refresh,
+  login,
+  logout,
+  error,
+}) {
+  const office = me.role === "Office",
+    rep = me.role === "MPO",
+    dist = me.role === "Distributor",
+    tm = me.role === "TM";
+  const [page, setPage] = state(dist ? "Orders" : "Overview"),
+    [nav, toggle] = state(false),
+    [panel, open] = state(null),
+    [f, filter] = state({}),
+    [q, search] = state(""),
+    [notice, msg] = state(""),
+    [pg, paginate] = state(0),
+    [read, mark] = state(localStorage["read" + me.code] || "");
+  const list = (k) => rows.filter((r) => r.kind === k);
+  const groups = dist
+    ? { Distribution: ["Orders", "Products"] }
+    : {
+        Workspace: [
+          "Overview",
+          "Orders",
+          ...(tm ? [] : ["Products"]),
+          "Customers",
+          "Doctors",
+        ],
+        "Field activity": ["Visits", "Calls", "Samples"],
+        Reports: ["Performance", "Targets"],
+        ...(office ? { Administration: ["Users"] } : {}),
+      };
+  function go(k, filters = {}) {
+    setPage(k);
+    filter(filters);
+    search("");
+    open(null);
+    paginate(0);
+    if (innerWidth < 850) toggle(false);
+    window.scrollTo(0, 0);
+  }
+  const reps = users.filter((u) => u.role === "MPO"),
+    username = (c) => users.find((u) => u.code === c)?.name || c;
+  const matches = (r) =>
+    (!f.owner || r.owner === f.owner) &&
+    (!f.dist || r.dist === f.dist) &&
+    (!f.status || r.status === f.status) &&
+    (!f.payment || r.payment === f.payment) &&
+    (!f.tm || users.find((u) => u.code === r.owner)?.tm === f.tm) &&
+    (!f.product ||
+      r.id == f.product ||
+      r.lines?.some((x) => x.product == f.product));
+  const period =
+    page === "Overview"
+      ? { from: day(-6), to: today, ...f }
+      : page === "Performance"
+        ? { from: today, to: today, ...f }
+        : f;
+  const orders = list("Orders").filter(matches),
+    range = orders.filter((r) => within(r.created, period)),
+    ev = events(orders).filter((e) => within(e.at, period));
+  const alerts = events(list("Orders")).sort((a, b) =>
+    b.at.localeCompare(a.at),
+  );
+  const stats = reps
+    .filter((r) => (!f.owner || r.code === f.owner) && (!f.tm || r.tm === f.tm))
+    .map((u) => {
+      let m = f.month || month,
+        by = (r) => r.owner === u.code,
+        os = range.filter(by).filter((r) => r.status !== "Cancelled"),
+        vs = list("Visits").filter((r) => by(r) && within(r.created, period)),
+        es = ev.filter((e) => by(e.order)),
+        target = list("Targets").find((r) => by(r) && r.month === m)?.target,
+        net = monthly?.[u.code]?.[m] ?? 0;
+      return {
+        ...u,
+        visits: new Set([...os, ...vs].map((r) => r.customerId)).size,
+        shops: new Set(os.map((r) => r.customerId)).size,
+        calls: list("Calls").filter((r) => by(r) && within(r.created, period))
+          .length,
+        ordered: total(os),
+        sent: value(es, "deliver"),
+        back: value(es, "return"),
+        net,
+        target,
+        month: m,
+        rate: target ? Math.floor((net / target) * 1000) / 10 : null,
+      };
+    });
+  let data =
+    page === "Users"
+      ? users
+      : page === "Targets" || page === "Performance"
+        ? stats
+        : page === "Orders"
+          ? range
+          : list(page).filter(
+              (r) => matches(r) && within(r.date || r.created, period),
+            );
+  data = data.filter((r) =>
+    [
+      r.code,
+      r.name,
+      r.owner,
+      r.role,
+      r.clinic,
+      r.source,
+      r.id && orderId(r),
+      r.address,
+      r.phone,
+      r.rep,
+      r.items?.map((i) => i.name).join(" "),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.toLowerCase()),
+  );
+  const add = (k, d = {}) => open({ kind: k, d }),
+    detail = (r) => open({ kind: "Detail", d: r });
+  const create = office
+    ? ["Products", "Users", "Targets"]
+    : rep
+      ? ["Customers", "Doctors", "Visits", "Calls", "Samples", "Orders"]
+      : [];
+  const action = page === "Overview" && rep ? "Orders" : page;
+  const label = {
+    Orders: "New order",
+    Products: "Add medicine",
+    Customers: "Add customer",
+    Doctors: "Add doctor",
+    Calls: "Log call",
+    Visits: "Log visit",
+    Samples: "Record receipt",
+    Users: "Add user",
+    Targets: "Set target",
+  };
+  const opts = (k) =>
+    users
+      .filter((u) => u.role === k && u.active)
+      .map((u) => [u.code, u.name + " · " + u.code]);
+  const context = {
+    me,
+    users,
+    list,
+    office,
+    rep,
+    dist,
+    tm,
+    opts,
+    username,
+    add,
+    go,
+    detail,
+    refresh,
+    f,
+    period,
+    filter,
+    open,
+    done: async (text) => {
+      open(null);
+      await refresh();
+      msg(text);
+      setTimeout(() => msg(""), 3200);
+    },
+  };
+  const displayRange =
+    period.from && period.to
+      ? (period.from === period.to
+          ? dateLabel(period.from)
+          : dateLabel(period.from) + " – " + dateLabel(period.to)) +
+        ", " +
+        period.to.slice(0, 4)
+      : "All dates";
+  return (
+    <div className={"shell " + (nav ? "toggle" : "")}>
+      {nav && <div className="shade mobile" onClick={() => toggle(false)} />}
+      <aside>
+        <Logo />
+        <nav>
+          {Object.entries(groups).map(([g, items]) => (
+            <section key={g}>
+              <small>{g}</small>
+              {items.map((k) => {
+                const Icon = icons[k];
+                return (
+                  <button
+                    key={k}
+                    className={k === page ? "active" : ""}
+                    onClick={() => go(k)}
+                  >
+                    <Icon />
+                    {names[k]}
+                  </button>
+                );
+              })}
+            </section>
+          ))}
+        </nav>
+        {demo && (
+          <label className="demo">
+            Demo workspace
+            <select
+              aria-label="Demo role"
+              value={Object.keys(roles).includes(me.code) ? me.code : ""}
+              onChange={(e) => login({ code: e.target.value, demo: true })}
+            >
+              <option disabled value="">
+                Switch role
+              </option>
+              {Object.entries(roles).map(([c, r]) => (
+                <option value={c} key={c}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <button className="profile" onClick={logout} title="Sign out">
+          <b className="avatar">
+            {me.name
+              .split(" ")
+              .map((s) => s[0])
+              .slice(0, 2)}
+          </b>
+          <span>
+            {me.name}
+            <sub>
+              {me.role === "Office"
+                ? "Company Office"
+                : me.role + " · " + me.code}
+            </sub>
+          </span>
+          <LogOut />
+        </button>
+      </aside>
+      <main>
+        <header>
+          <button
+            className="bare"
+            aria-label="Menu"
+            onClick={() => toggle(!nav)}
+          >
+            <PanelLeft />
+          </button>
+          <span className="crumb">
+            {office ? "Company Office" : me.role} <ChevronRight />
+          </span>
+          <strong>{names[page]}</strong>
+          <div className="grow" />
+          {!dist && (
+            <button
+              className="bare bell"
+              aria-label="Notifications"
+              onClick={() => {
+                add("Notifications");
+                mark((localStorage["read" + me.code] = alerts[0]?.at || ""));
+              }}
+            >
+              <Bell />
+              {alerts[0]?.at > read && <i />}
+            </button>
+          )}
+          <button className="avatar mobile" onClick={() => toggle(!nav)}>
+            {me.name[0]}
+          </button>
+        </header>
+        <article>
+          <div className="title">
+            <h1>{page === "Overview" ? "Sales overview" : names[page]}</h1>
+            <div className="actions">
+              {["Overview", "Performance", "Targets"].includes(page) && (
+                <button onClick={() => add("Filters")}>
+                  <CalendarDays />
+                  {page === "Targets" ? f.month || month : displayRange}
+                  <ChevronDown size={14} />
+                </button>
+              )}
+              {page !== "Users" && (
+                <button onClick={() => add("Filters")}>
+                  <SlidersHorizontal />
+                  Filters {Object.values(f).filter(Boolean).length || ""}
+                </button>
+              )}
+              {create.includes(action) && (
+                <button className="primary" onClick={() => add(action)}>
+                  <Plus />
+                  {label[action]}
+                </button>
+              )}
+            </div>
+          </div>
+          {error && <p className="error">{error}</p>}
+          {page === "Overview" ? (
+            <Dashboard {...{ ev, range, stats, period, go, detail, rep }} />
+          ) : (
+            <div className="card">
+              <div className="bar">
+                <div className="search">
+                  <Search />
+                  <input
+                    placeholder={"Search " + names[page].toLowerCase()}
+                    value={q}
+                    onChange={(e) => {
+                      search(e.target.value);
+                      paginate(0);
+                    }}
+                  />
+                </div>
+                <span>{data.length} records</span>
+              </div>
+              <Table
+                {...{ page, detail, go, add, office, username }}
+                data={data.slice(pg * 15, pg * 15 + 15)}
+              />
+              {data.length > 15 && (
+                <div className="bar">
+                  <button disabled={!pg} onClick={() => paginate(pg - 1)}>
+                    Previous
+                  </button>
+                  <span>
+                    {pg + 1} / {Math.ceil(data.length / 15)}
+                  </span>
+                  <button
+                    disabled={(pg + 1) * 15 >= data.length}
+                    onClick={() => paginate(pg + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </article>
+      </main>
+      {notice && (
+        <div className="toast">
+          <Check />
+          {notice}
+        </div>
+      )}
+      {panel && (
+        <Drawer
+          key={panel.kind}
+          {...context}
+          {...panel}
+          page={page}
+          alerts={alerts}
+          resetPage={() => paginate(0)}
+        />
+      )}
+    </div>
+  );
+}
+function Status({ r }) {
+  return <span className={"badge b" + group(r)}>{r.status}</span>;
+}
+function Table({ data, page, detail, go, add, office, username = (x) => x }) {
+  let columns = {
+    Orders: [
+      "Order ID",
+      "Customer",
+      "MPO",
+      "Distributor",
+      "Amount (Ks)",
+      "Status",
+      "Order date",
+    ],
+    Products: [
+      "Code",
+      "Medicine",
+      "Distributor",
+      "Units & prices (Ks)",
+      "FOC tiers",
+      "Status",
+    ],
+    Users: ["Code", "Name", "Role", "TM", "Status"],
+    Targets: [
+      "MPO",
+      "Target (Ks)",
+      "Net sales",
+      "Remaining",
+      "Achievement",
+      "Status",
+    ],
+    Performance: [
+      "MPO",
+      "Visited",
+      "Ordered shops",
+      "No order",
+      "Calls",
+      "Ordered (Ks)",
+      "Delivered",
+      "Returns",
+      "Net sales",
+    ],
+    Visits: ["Customer", "MPO", "Visit time", "Notes"],
+    Calls: ["Doctor", "Clinic", "MPO", "Promoted", "Samples", "Visit time"],
+    Samples: ["Received", "MPO", "From", "Samples"],
+    Customers: ["Customer", "Type", "Phone", "Address", "MPO"],
+    Doctors: ["Doctor", "Speciality", "Clinic", "MPO"],
+  }[page];
+  return (
+    <div className="scroll">
+      <table>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c}>{c}</th>
+            ))}
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((r) => {
+            let items = r.items
+                ?.map((i) => i.name + " × " + i.qty + " " + i.unit)
+                .join(", "),
+              active = r.active ? "Active" : "Inactive",
+              values;
+            switch (page) {
+              case "Orders":
+                values = [
+                  <b className="link">{orderId(r)}</b>,
+                  <strong>{r.name}</strong>,
+                  r.owner,
+                  r.dist,
+                  money(r.total),
+                  <Status r={r} />,
+                  dateLabel(r.created) + ", " + r.created.slice(0, 4),
+                ];
+                break;
+              case "Products":
+                values = [
+                  r.code,
+                  r.name,
+                  r.dist,
+                  r.units
+                    .map((u) => u.unit + " · " + money(u.price))
+                    .join(" / "),
+                  r.tiers.length,
+                  active,
+                ];
+                break;
+              case "Users":
+                values = [r.code, r.name, r.role, r.tm, active];
+                break;
+              case "Targets":
+                values = [
+                  r.name,
+                  r.target ? money(r.target) : "Unset",
+                  money(r.net),
+                  r.target ? money(Math.max(0, r.target - r.net)) : "—",
+                  r.target ? r.rate + "%" : "—",
+                  r.target
+                    ? r.rate >= 100
+                      ? "Achieved"
+                      : "In progress"
+                    : "Unset",
+                ];
+                break;
+              case "Performance":
+                values = [
+                  r.name,
+                  r.visits,
+                  r.shops,
+                  r.visits - r.shops,
+                  r.calls,
+                  ...[r.ordered, r.sent, r.back, r.sent - r.back].map(money),
+                ];
+                break;
+              case "Visits":
+                values = [r.name, r.owner, r.created, r.note];
+                break;
+              case "Calls":
+                values = [
+                  r.name,
+                  r.clinic,
+                  r.owner,
+                  r.promoted.join(", "),
+                  items,
+                  r.created,
+                ];
+                break;
+              case "Samples":
+                values = [r.date, r.owner, r.source, items];
+                break;
+              case "Customers":
+                values = [r.name, r.type, r.phone, r.address, r.owner];
+                break;
+              case "Doctors":
+                values = [r.name, r.speciality, r.clinic, r.owner];
+            }
+            function click() {
+              if (page === "Targets" && office)
+                add("Targets", { ...r, owner: r.code });
+              else if (["Targets", "Performance"].includes(page))
+                go("Orders", {
+                  owner: r.code,
+                  ...(page === "Targets"
+                    ? {
+                        from: r.month + "-01",
+                        to: new Date(
+                          Date.UTC(+r.month.slice(0, 4), +r.month.slice(5), 0),
+                        )
+                          .toISOString()
+                          .slice(0, 10),
+                      }
+                    : {}),
+                });
+              else if (page === "Users") add(page, { ...r, editing: true });
+              else detail(r);
+            }
+            return (
+              <tr
+                key={r.id || r.code}
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && click()}
+                onClick={click}
+              >
+                {values.map((v, i) => (
+                  <td key={i}>{v ?? "—"}</td>
+                ))}
+                <td>
+                  <ChevronRight />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {!data.length && <p className="empty">No records to show</p>}
+    </div>
+  );
+}
+function Dashboard({ ev, range, period, go, detail, stats, rep }) {
+  let to = period.to || today,
+    from =
+      period.from ||
+      [
+        ...range.map((o) => o.created.slice(0, 10)),
+        ...ev.map((e) => e.at.slice(0, 10)),
+        to,
+      ].sort()[0],
+    days = Math.max(
+      1,
+      Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1,
+    );
+  let bins = Math.min(14, days),
+    points = Array.from({ length: bins }, (_, i) => {
+      let d = new Date(
+          Date.parse(from) + Math.ceil((i * days) / bins) * 86400000,
+        )
+          .toISOString()
+          .slice(0, 10),
+        end = new Date(
+          Date.parse(from) + Math.ceil(((i + 1) * days) / bins) * 86400000,
+        )
+          .toISOString()
+          .slice(0, 10);
+      return {
+        d,
+        v: total(range.filter((r) => r.created >= d && r.created < end)),
+        w: value(
+          ev.filter((e) => e.at >= d && e.at < end),
+          "deliver",
+        ),
+      };
+    });
+  let max = Math.max(1, ...points.flatMap((p) => [p.v, p.w])),
+    step = 10 ** Math.floor(Math.log10(max / 4)),
+    limit = Math.ceil(max / (4 * step)) * 4 * step;
+  const x = (i) => (bins === 1 ? 300 : (i * 600) / (bins - 1)),
+    y = (n) => 170 - (n / limit) * 162;
+  function path(k) {
+    return points
+      .map((p, i) =>
+        i
+          ? "C" +
+            (x(i - 1) + x(i)) / 2 +
+            " " +
+            y(points[i - 1][k]) +
+            " " +
+            (x(i - 1) + x(i)) / 2 +
+            " " +
+            y(p[k]) +
+            " " +
+            x(i) +
+            " " +
+            y(p[k])
+          : "M" + x(i) + " " + y(p[k]),
+      )
+      .join(" ");
+  }
+  let counts = colors.map((_, i) => range.filter((r) => group(r) === i).length),
+    start = 0;
+  let sent = value(ev, "deliver"),
+    back = value(ev, "return");
+  return (
+    <div className="dash">
+      <div className="metrics">
+        {[
+          ["Total orders", range.length, ShoppingBag, "blue"],
+          ["Order amount", total(range), ClipboardList, "purple"],
+          ["Delivered amount", sent, Truck, "green"],
+          ["Return amount", back, Undo2, "orange"],
+        ].map(([label, n, I, c], i) => (
+          <div className="card metric" key={label}>
+            <div>
+              <span className={"tile " + c}>
+                <I />
+              </span>
+              {label}
+            </div>
+            <b>
+              {money(n)} {i > 0 && <em>Ks</em>}
+            </b>
+          </div>
+        ))}
+      </div>
+      {rep && (
+        <button className="card kpi" onClick={() => go("Targets")}>
+          Monthly KPI <progress max="100" value={stats[0]?.rate || 0} />
+          {stats[0]?.rate != null ? stats[0].rate + "%" : "Unset"}
+          <ChevronRight />
+        </button>
+      )}
+      <div className="graphs">
+        <div className="card graph">
+          <div className="bar">
+            <h2>Sales trend</h2>
+            <div className="key">
+              <span>
+                <i />
+                Ordered
+              </span>
+              <span>
+                <i style={{ background: colors[2] }} />
+                Delivered
+              </span>
+            </div>
+          </div>
+          <div className="plot">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="gridline"
+                style={{ top: y((i * limit) / 4) / 1.7 + "%" }}
+              >
+                <span>
+                  {Intl.NumberFormat("en", {
+                    notation: "compact",
+                    maximumFractionDigits: 2,
+                  }).format((i * limit) / 4)}
+                </span>
+              </div>
+            ))}
+            <svg viewBox="0 0 600 170" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="wash" x2="0" y2="1">
+                  <stop stopColor="#2877ff" stopOpacity=".2" />
+                  <stop offset="1" stopColor="#2877ff" stopOpacity=".01" />
+                </linearGradient>
+              </defs>
+              {bins > 1 && (
+                <path d={path("v") + " L600 170H0Z"} fill="url(#wash)" />
+              )}
+              {["v", "w"].map((k, j) => (
+                <path
+                  key={k}
+                  d={path(k)}
+                  fill="none"
+                  stroke={colors[j * 2]}
+                  strokeWidth="2.6"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+            </svg>
+            {points.map(({ d, v, w }, i) => (
+              <div className="tick" key={d} style={{ left: x(i) / 6 + "%" }}>
+                {i % Math.ceil(bins / 7) === 0 && <span>{dateLabel(d)}</span>}
+                <i style={{ top: y(v) / 1.7 + "%" }} />
+                <i style={{ top: y(w) / 1.7 + "%", background: colors[2] }} />
+                <div style={i >= bins / 2 ? { right: 0 } : {}}>
+                  {dateLabel(d)}
+                  <br />
+                  Ordered {money(v)} Ks
+                  <br />
+                  Delivered {money(w)} Ks
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="card breakdown">
+          <h2>Order status</h2>
+          <div className="donutwrap">
+            <div className="donut">
+              <svg viewBox="0 0 120 120">
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="50"
+                  fill="none"
+                  stroke="#edf1f8"
+                  strokeWidth="14"
+                />
+                {counts.map((n, i) => {
+                  let pct = (n / (range.length || 1)) * 100,
+                    off = start;
+                  start += pct;
+                  return (
+                    <circle
+                      key={i}
+                      cx="60"
+                      cy="60"
+                      r="50"
+                      fill="none"
+                      stroke={colors[i]}
+                      strokeWidth="15"
+                      pathLength="100"
+                      strokeDasharray={
+                        Math.max(0, pct - (pct === 100 ? 0 : 0.55)) + " 100"
+                      }
+                      strokeDashoffset={-off}
+                      transform="rotate(-90 60 60)"
+                    />
+                  );
+                })}
+              </svg>
+              <div>
+                <b>{range.length}</b>Orders
+              </div>
+            </div>
+            <div className="legend">
+              {["Delivered", "Pending", "Returned", "Cancelled"].map((s, i) => (
+                <div key={s}>
+                  <i style={{ background: colors[i] }} />
+                  {s}
+                  <b>{counts[i]}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        <div className="bar">
+          <h2>Recent orders</h2>
+          <button className="bare link" onClick={() => go("Orders", period)}>
+            View all <ArrowRight />
+          </button>
+        </div>
+        <Table data={range.slice(0, 5)} page="Orders" detail={detail} />
+      </div>
+    </div>
+  );
+}
+function Detail({ d: r, go, add, rep, office, dist, list }) {
+  const order = r.kind === "Orders",
+    product = r.kind === "Products",
+    es = r.events || [];
+  return (
+    <div className="stack">
+      {order && (
+        <div className="between">
+          <h2>{orderId(r)}</h2>
+          <Status r={r} />
+        </div>
+      )}
+      {Object.entries({
+        Name: r.name,
+        Code: r.code,
+        Distributor: r.dist,
+        MPO: !product && r.owner,
+        Representative: r.rep,
+        TM: r.tm,
+        Date: r.date || r.created,
+        Type: r.type,
+        Contact: r.contact,
+        Phone: r.phone,
+        Address: r.address,
+        Doctor: r.doctorName,
+        Speciality: r.speciality,
+        Clinic: r.clinic,
+        Promoted: r.promoted?.join(", "),
+        Materials: r.materials?.join(", "),
+        "Received from": r.source,
+        "Delivery time": r.delivery?.replace("T", " "),
+        Payment: r.payment,
+        Status: r.paid,
+        "Due date": r.due,
+        Notes: r.note,
+      }).map(([k, v]) =>
+        v ? (
+          <div className="between" key={k}>
+            <span>{k}</span>
+            <strong>{v}</strong>
+          </div>
+        ) : null,
+      )}
+      {r.gps && (
+        <a
+          className="link"
+          href={"https://maps.google.com/?q=" + encodeURIComponent(r.gps)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          View location · {r.gps}
+        </a>
+      )}
+      {r.units?.map((u) => (
+        <div className="box" key={u.unit}>
+          {u.unit} · {u.factor} base units · {money(u.price)} Ks · {u.discount}%
+          off
+        </div>
+      ))}
+      {r.tiers?.length > 0 && (
+        <>
+          <h2>FOC · {r.method}</h2>
+          {r.tiers.map((t) => (
+            <div key={t.threshold}>
+              {t.buy} {t.unit} →{" "}
+              {t.gifts
+                .map(
+                  (g) =>
+                    g.qty +
+                    " " +
+                    g.unit +
+                    " " +
+                    (list("Products").find((p) => p.id === g.product)?.name ||
+                      r.name),
+                )
+                .join(", ")}
+            </div>
+          ))}
+        </>
+      )}
+      {r.items?.map((i, n) => (
+        <div className="box" key={n}>
+          {i.name} · {i.qty} {i.unit}
+        </div>
+      ))}
+      {product && office && (
+        <button type="button" onClick={() => add("Products", r)}>
+          Edit medicine
+        </button>
+      )}
+      {order && (
+        <>
+          <Lines quote={r} />
+          <div className="between">
+            Delivered<strong>{money(value(es, "deliver"))} Ks</strong>
+          </div>
+          <div className="between">
+            Returns<strong>{money(value(es, "return"))} Ks</strong>
+          </div>
+          {es.map((e, i) => (
+            <div className="box" key={i}>
+              {e.at} · {e.type} · {money(e.amount)} Ks {e.reason}
+              {e.closed ? " · Remainder closed" : ""}
+              {e.qtys.map(
+                (q, j) =>
+                  q > 0 && (
+                    <sub key={j}>
+                      {r.lines[j].name} × {q} {r.lines[j].unit}{" "}
+                      {r.lines[j].free ? "FOC" : ""}
+                    </sub>
+                  ),
+              )}
+            </div>
+          ))}
+          {rep && r.status === "Pending" && (
+            <>
+              <button
+                type="button"
+                className="primary"
+                onClick={() =>
+                  add("Orders", { ...r, items: r.lines.filter((l) => !l.free) })
+                }
+              >
+                Edit order
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => add("cancel", r)}
+              >
+                Cancel order
+              </button>
+            </>
+          )}
+          {dist && r.status !== "Cancelled" && (
+            <>
+              {r.lines.some((l) => l.qty > l.delivered + l.cancelled) && (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => add("deliver", r)}
+                >
+                  Record delivery
+                </button>
+              )}
+              {r.lines.some((l) => l.delivered > l.returned) && (
+                <button type="button" onClick={() => add("return", r)}>
+                  Record return
+                </button>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {["Doctors", "Customers"].includes(r.kind) && (
+        <>
+          <h2>History</h2>
+          {list(r.kind === "Doctors" ? "Calls" : "Visits")
+            .concat(r.kind === "Doctors" ? [] : list("Orders"))
+            .filter((x) => x.customerId === r.id || x.doctor === r.id)
+            .sort((a, b) => b.id - a.id)
+            .map((x) => (
+              <button type="button" key={x.id} onClick={() => add("Detail", x)}>
+                {x.created} · {x.kind} {x.status}
+                <ChevronRight />
+              </button>
+            ))}
+        </>
+      )}
+    </div>
+  );
+}
+function Lines({ quote }) {
+  return (
+    <div className="stack">
+      {quote.lines.map((l, i) => (
+        <div key={i} className="box">
+          <div className="between">
+            <strong>{l.name}</strong>
+            <b>{l.free ? "FOC" : money(l.amount) + " Ks"}</b>
+          </div>
+          <sub>
+            {l.qty} {l.unit} × {money(l.price)} Ks · {l.discount}% off
+          </sub>
+          {!!(l.delivered + l.cancelled) && (
+            <sub>
+              Delivered {l.delivered} · Returned {l.returned} · Cancelled{" "}
+              {l.cancelled}
+            </sub>
+          )}
+        </div>
+      ))}
+      <h2 className="between">
+        Order total <b>{money(quote.total)} Ks</b>
+      </h2>
+    </div>
+  );
+}
+function Drawer(props) {
+  const {
+    kind: k,
+    d: initial,
+    me,
+    page,
+    office,
+    rep,
+    dist,
+    tm,
+    open,
+    list,
+    filter,
+    period,
+    resetPage,
+    alerts,
+    opts,
+    add,
+    done,
+  } = props;
+  const [d, set] = state(() =>
+    k === "Filters"
+      ? period
+      : {
+          role: "MPO",
+          active: true,
+          type: "Pharmacy",
+          method: "Highest",
+          units: [{ factor: 1, discount: 0 }],
+          tiers: [],
+          items: k === "Calls" ? [] : [{}],
+          payment: "Cash",
+          paid: "Unpaid",
+          month,
+          date: today,
+          ...initial,
+        },
+  );
+  const [busy, wait] = state(false),
+    [error, err] = state(""),
+    [quote, price] = state(null),
+    [loc, locate] = state(false);
+  const products = list("Products").filter(
+      (p) => p.active || d.catalog?.[p.id],
+    ),
+    options = (rs) =>
+      rs.map((p) => [
+        p.id,
+        p.name + " · " + (p.code || p.clinic || p.address || p.id),
+      ]);
+  const edit = (x) => set((prev) => ({ ...prev, ...x }));
+  const update = (path, val) => {
+    let copy = structuredClone(d),
+      ptr = copy;
+    for (let key of path.slice(0, -1)) ptr = ptr[key];
+    ptr[path.at(-1)] = val;
+    set(copy);
+  };
+  const remove = (path, arr, i) => (
+    <button
+      type="button"
+      aria-label="Remove"
+      className="bare danger"
+      onClick={() =>
+        update(
+          path,
+          arr.filter((_, j) => j !== i),
+        )
+      }
+    >
+      <Trash2 />
+    </button>
+  );
+  const plus = (title, path, arr, v) => (
+    <button type="button" onClick={() => update(path, [...arr, v])}>
+      <Plus />
+      {title}
+    </button>
+  );
+  function field(
+    label,
+    key,
+    choices = null,
+    type = "text",
+    required = true,
+    obj = d,
+    path = [],
+    onChange = null,
+    disabled = false,
+  ) {
+    const attrs = {
+      required: required && k !== "Filters",
+      disabled,
+      value: obj[key] ?? "",
+      onChange: (e) =>
+        onChange
+          ? onChange(e.target.value)
+          : update([...path, key], e.target.value),
+    };
+    return (
+      <label>
+        {label}
+        {choices ? (
+          <select {...attrs}>
+            <option value="">{k === "Filters" ? "All" : "Select…"}</option>
+            {choices.map((x) => {
+              let [v, n] = Array.isArray(x) ? x : [x, x];
+              return (
+                <option key={v} value={v}>
+                  {n}
+                </option>
+              );
+            })}
+          </select>
+        ) : (
+          <input
+            {...attrs}
+            type={type}
+            min={
+              type === "number"
+                ? ["discount", "factor"].includes(key)
+                  ? 0
+                  : 1
+                : undefined
+            }
+          />
+        )}
+      </label>
+    );
+  }
+  const note = (label, key) => field(label, key, null, "text", false);
+  function gps(optional = false) {
+    return (
+      <>
+        <label>
+          GPS location {optional ? "(optional)" : ""}
+          <input
+            placeholder="Latitude,longitude"
+            value={d.gps || ""}
+            onChange={(e) => edit({ gps: e.target.value })}
+            required={!optional}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={loc}
+          onClick={() => {
+            if (!navigator.geolocation)
+              return err("GPS requires HTTPS or localhost");
+            locate(true);
+            navigator.geolocation.getCurrentPosition(
+              (p) => {
+                locate(false);
+                err("");
+                edit({ gps: p.coords.latitude + "," + p.coords.longitude });
+              },
+              () => {
+                locate(false);
+                err("GPS unavailable. Enter coordinates manually.");
+              },
+              { timeout: 12000, enableHighAccuracy: true },
+            );
+          }}
+        >
+          <Navigation />
+          {loc ? "Locating…" : "Get current location"}
+        </button>
+      </>
+    );
+  }
+  const itemChoices =
+    k === "Orders" ? products.filter((p) => p.dist === d.dist) : products;
+  function items() {
+    return (
+      <>
+        <h2>{k === "Orders" ? "Order items" : "Sample items"}</h2>
+        {d.items.map((item, i) => {
+          const path = ["items", i],
+            p =
+              d.catalog?.[item.product] ||
+              products.find((x) => x.id == item.product);
+          return (
+            <div className="box stack" key={i}>
+              <div className="line">
+                {field(
+                  "Medicine",
+                  "product",
+                  options(itemChoices),
+                  null,
+                  true,
+                  item,
+                  path,
+                  (v) => update(path, { product: v, qty: 1 }),
+                )}
+                {remove(["items"], d.items, i)}
+              </div>
+              <div className="line">
+                {field(
+                  "Unit",
+                  "unit",
+                  p?.units.map((u) => u.unit) || [],
+                  null,
+                  true,
+                  item,
+                  path,
+                )}
+                {field("Quantity", "qty", null, "number", true, item, path)}
+              </div>
+              {k === "Orders" &&
+                p?.units
+                  .filter((u) => u.unit === item.unit)
+                  .map((u) => (
+                    <sub key={u.unit}>
+                      {money(u.price)} Ks per {u.unit} · {u.discount}% discount
+                    </sub>
+                  ))}
+            </div>
+          );
+        })}
+        {plus("Add item", ["items"], d.items, { qty: 1 })}
+      </>
+    );
+  }
+  const signature = JSON.stringify([d.dist, d.items]);
+  effect(() => {
+    if (k !== "Orders") return;
+    price(null);
+    err("");
+    if (
+      !d.dist ||
+      !d.items.length ||
+      !d.items.every((i) => i.product && i.unit && +i.qty > 0)
+    )
+      return;
+    let alive = true;
+    let t = setTimeout(
+      () =>
+        api("quote", d)
+          .then((x) => alive && price({ ...x.result, signature }))
+          .catch((e) => alive && err(e.message)),
+      150,
+    );
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [signature]);
+  async function submit(e) {
+    e.preventDefault();
+    if (k === "Detail" || k === "Notifications") return;
+    if (k === "Filters") {
+      if (d.to && d.from && d.from > d.to) return err("Check date range");
+      filter(Object.fromEntries(Object.entries(d).filter(([, v]) => v)));
+      resetPage();
+      open(null);
+      return;
+    }
+    wait(true);
+    err("");
+    try {
+      let x = await api(k, {
+        ...d,
+        confirmed: quote?.total,
+        preview: quote?.lines,
+      });
+      if (!x.result) throw Error("Sign in again");
+      await done(
+        k === "Orders"
+          ? "Order saved"
+          : k === "cancel"
+            ? "Order cancelled"
+            : "Saved successfully",
+      );
+    } catch (e) {
+      err(e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  const checkboxes = (key, choices) => (
+    <div className="checks">
+      {choices.map(([v, n]) => (
+        <label key={v}>
+          <input
+            type="checkbox"
+            checked={d[key]?.includes(v) || false}
+            onChange={(e) => {
+              let a = d[key] || [];
+              edit({
+                [key]: e.target.checked ? [...a, v] : a.filter((x) => x !== v),
+                ...(v === "Sample"
+                  ? { items: e.target.checked ? [{}] : [] }
+                  : {}),
+              });
+            }}
+          />
+          {n}
+        </label>
+      ))}
+    </div>
+  );
+  let body,
+    saveLabel = "Save",
+    title = names[k] || k;
+  switch (k) {
+    case "Detail":
+      title = names[d.kind] + " · Details";
+      body = <Detail {...props} />;
+      break;
+    case "Notifications":
+      body = alerts.length
+        ? alerts.map((e, i) => (
+            <button
+              type="button"
+              className="box alert"
+              key={i}
+              onClick={() => add("Detail", e.order)}
+            >
+              {orderId(e.order)} · {e.order.name}
+              <sub>
+                {e.type === "deliver" ? "Delivery" : "Return"} ·{" "}
+                {money(e.amount)} Ks · {e.at}
+              </sub>
+            </button>
+          ))
+        : "No delivery updates yet";
+      break;
+    case "Filters":
+      saveLabel = "Apply filters";
+      body = (
+        <>
+          {page === "Targets"
+            ? field("Month", "month", null, "month")
+            : page !== "Products" && (
+                <>
+                  {field("From", "from", null, "date")}
+                  {field("To", "to", null, "date")}
+                  <div className="line">
+                    {[1, 7, 30].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => edit({ from: day(1 - n), to: today })}
+                      >
+                        {n === 1 ? "Today" : n + " days"}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+          {office &&
+            page !== "Products" &&
+            field("Territory manager", "tm", opts("TM"))}
+          {(office || tm) &&
+            page !== "Products" &&
+            field("MPO", "owner", opts("MPO"))}
+          {!dist &&
+            ["Products", "Orders", "Overview"].includes(page) &&
+            field("Distributor", "dist", opts("Distributor"))}
+          {["Orders", "Overview"].includes(page) && (
+            <>
+              {field("Status", "status", [
+                "Pending",
+                "Partially delivered",
+                "Delivered",
+                "Partially returned",
+                "Fully returned",
+                "Cancelled",
+              ])}
+              {field("Payment type", "payment", [
+                "Cash",
+                "Credit",
+                "Consignment",
+              ])}
+              {!tm && field("Medicine", "product", options(products))}
+            </>
+          )}
+          {dist &&
+            page === "Products" &&
+            field("Medicine", "product", options(products))}
+        </>
+      );
+      break;
+    case "Users":
+      body = (
+        <>
+          {field(
+            "Account code",
+            "code",
+            null,
+            "text",
+            true,
+            d,
+            [],
+            null,
+            d.editing,
+          )}
+          {field("Full name", "name")}
+          {field(
+            "Role",
+            "role",
+            ["Office", "TM", "MPO", "Distributor"],
+            null,
+            true,
+            d,
+            [],
+            null,
+            d.editing,
+          )}
+          {d.role === "MPO" && field("Territory manager", "tm", opts("TM"))}
+          {field(
+            d.editing ? "New password (optional)" : "Password (10+ characters)",
+            "password",
+            null,
+            "password",
+            !d.editing,
+          )}
+        </>
+      );
+      break;
+    case "Targets":
+      body = (
+        <>
+          {field("MPO", "owner", opts("MPO"))}
+          {field("Month", "month", null, "month")}
+          {field("Sales target (Ks)", "target", null, "number")}
+        </>
+      );
+      break;
+    case "Products":
+      body = (
+        <>
+          {field("Product code", "code")}
+          {field("Medicine name", "name")}
+          {field("Distributor", "dist", opts("Distributor"))}
+          <h2>Units & pricing</h2>
+          <sub>
+            Factor is the number of base units. Use 1 for the smallest unit.
+          </sub>
+          {d.units.map((u, i) => {
+            const path = ["units", i];
+            return (
+              <div className="box stack" key={i}>
+                <div className="line">
+                  {field("Unit", "unit", null, "text", true, u, path)}
+                  {field("Factor", "factor", null, "number", true, u, path)}
+                  {remove(["units"], d.units, i)}
+                </div>
+                <div className="line">
+                  {field("Price (Ks)", "price", null, "number", true, u, path)}
+                  {field(
+                    "Discount %",
+                    "discount",
+                    null,
+                    "number",
+                    true,
+                    u,
+                    path,
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {plus("Add unit", ["units"], d.units, { discount: 0 })}
+          <h2>FOC promotion</h2>
+          {field("Calculation", "method", [
+            ["Highest", "Highest tier only"],
+            ["Cumulative", "Cumulative tiers"],
+          ])}
+          {d.tiers.map((t, i) => {
+            let path = ["tiers", i],
+              gp = [...path, "gifts"];
+            return (
+              <div className="box stack" key={i}>
+                <div className="line">
+                  {field("Buy qty", "buy", null, "number", true, t, path)}
+                  {field(
+                    "Buy unit",
+                    "unit",
+                    d.units.map((x) => x.unit).filter(Boolean),
+                    null,
+                    true,
+                    t,
+                    path,
+                  )}
+                  {remove(["tiers"], d.tiers, i)}
+                </div>
+                {t.gifts.map((g, j) => {
+                  let units = +g.product
+                    ? products.find((p) => p.id == g.product)?.units
+                    : d.units;
+                  return (
+                    <div className="stack" key={j}>
+                      {field(
+                        "Free medicine",
+                        "product",
+                        [
+                          [0, "Same medicine"],
+                          ...options(
+                            products.filter(
+                              (p) => p.id !== d.id && p.dist === d.dist,
+                            ),
+                          ),
+                        ],
+                        null,
+                        true,
+                        g,
+                        [...gp, j],
+                      )}
+                      <div className="line">
+                        {field("Free qty", "qty", null, "number", true, g, [
+                          ...gp,
+                          j,
+                        ])}
+                        {field(
+                          "Unit",
+                          "unit",
+                          (units || []).map((u) => u.unit).filter(Boolean),
+                          null,
+                          true,
+                          g,
+                          [...gp, j],
+                        )}
+                        {remove(gp, t.gifts, j)}
+                      </div>
+                    </div>
+                  );
+                })}
+                {plus("Free item", gp, t.gifts, { product: 0 })}
+              </div>
+            );
+          })}
+          {plus("Add tier", ["tiers"], d.tiers, { gifts: [{ product: 0 }] })}
+        </>
+      );
+      break;
+    case "Customers":
+      body = (
+        <>
+          {field("Customer type", "type", ["Pharmacy", "Clinic", "Hospital"])}
+          {field("Name", "name")}
+          {note("Owner", "contact")}
+          {note("Phone", "phone")}
+          {note("Address", "address")}
+          {gps(true)}
+        </>
+      );
+      break;
+    case "Doctors":
+      body = (
+        <>
+          {field("Doctor name", "name")}
+          {field("Speciality", "speciality", [
+            "Phys",
+            "Cardio",
+            "Nephro",
+            "Uro",
+            "Neuro",
+            "Ortho",
+            "Dental",
+            "GP",
+            "Endocrine",
+            "Rehab",
+          ])}
+          {field("Clinic name", "clinic")}
+          {gps()}
+        </>
+      );
+      break;
+    case "Calls": {
+      let doc = list("Doctors").find((x) => x.id == d.doctor);
+      body = (
+        <>
+          {field(
+            "Doctor",
+            "doctor",
+            options(list("Doctors")),
+            null,
+            true,
+            d,
+            [],
+            (v) =>
+              edit({
+                doctor: v,
+                gps: list("Doctors").find((x) => x.id == v)?.gps,
+              }),
+          )}
+          {!doc && (
+            <button type="button" onClick={() => add("Doctors")}>
+              Add doctor
+            </button>
+          )}
+          {doc && (
+            <p>
+              {doc.speciality} · {doc.clinic}
+            </p>
+          )}
+          {gps()}
+          <h2>Promoted medicines</h2>
+          {checkboxes("promoted", options(products))}
+          <h2>Promotion materials</h2>
+          {checkboxes(
+            "materials",
+            ["Literature", "Sample", "Other"].map((v) => [v, v]),
+          )}
+          {d.materials?.includes("Other") && field("Other material", "note")}
+          {d.materials?.includes("Sample") && items()}
+        </>
+      );
+      break;
+    }
+    case "Samples":
+      body = (
+        <>
+          {field("Received date", "date", null, "date")}
+          {field("Received from", "source")}
+          {items()}
+          {note("Remark", "note")}
+        </>
+      );
+      break;
+    case "Orders":
+    case "Visits": {
+      let shop = list("Customers").find((x) => x.id == d.customerId);
+      title =
+        k === "Orders"
+          ? d.id
+            ? "Edit order"
+            : "New order"
+          : "Log visit · No order";
+      saveLabel = k === "Orders" ? "Submit order" : "Submit visit";
+      body = (
+        <>
+          <sub>
+            MPO {me.code} · TM {me.tm}
+          </sub>
+          {k === "Orders" &&
+            field(
+              "Distributor",
+              "dist",
+              opts("Distributor"),
+              null,
+              true,
+              d,
+              [],
+              (v) => edit({ dist: v, items: [{}] }),
+              !!d.id,
+            )}
+          {field(
+            "Customer",
+            "customerId",
+            options(list("Customers")),
+            null,
+            true,
+            d,
+            [],
+            (v) =>
+              edit({
+                customerId: v,
+                gps:
+                  k === "Visits"
+                    ? list("Customers").find((x) => x.id == v)?.gps
+                    : "",
+              }),
+          )}
+          {!shop && (
+            <button type="button" onClick={() => add("Customers")}>
+              Add customer
+            </button>
+          )}
+          {shop && (
+            <sub>
+              {shop.type} · {shop.address} {shop.phone}
+            </sub>
+          )}
+          {shop?.gps && k === "Orders" && (
+            <button type="button" onClick={() => edit({ gps: shop.gps })}>
+              Attach saved location
+            </button>
+          )}
+          {gps(k === "Orders")}
+          {k === "Orders" && (
+            <>
+              {note("Doctor name", "doctorName")}
+              {field("Requested delivery", "delivery", null, "datetime-local")}
+              {items()}
+              {quote && <Lines quote={quote} />}
+              {field("Payment type", "payment", [
+                "Cash",
+                "Credit",
+                "Consignment",
+              ])}
+              {field("Payment status", "paid", [
+                "Paid",
+                "Partially paid",
+                "Unpaid",
+              ])}
+              {d.payment === "Credit" && field("Due date", "due", null, "date")}
+            </>
+          )}
+          {note("Remark", "note")}
+        </>
+      );
+      break;
+    }
+    case "cancel":
+      title = "Cancel order";
+      body = (
+        <p>
+          Cancel {orderId(d)} for {d.name}? This cannot be undone.
+        </p>
+      );
+      saveLabel = "Confirm cancellation";
+      break;
+    case "deliver":
+    case "return": {
+      let ret = k === "return";
+      title = ret ? "Record return" : "Record delivery";
+      saveLabel = title;
+      body = (
+        <>
+          <h2>
+            {orderId(d)} · {d.name}
+          </h2>
+          {d.lines.map((l, i) => {
+            let n = ret
+              ? l.delivered - l.returned
+              : l.qty - l.delivered - l.cancelled;
+            return (
+              <label key={i}>
+                {l.name} · {l.unit} {l.free ? "(FOC)" : ""} · {n} available
+                <input
+                  type="number"
+                  min="0"
+                  max={n}
+                  disabled={!n}
+                  value={d.qtys?.[i] ?? ""}
+                  placeholder="0"
+                  onChange={(e) =>
+                    edit({ qtys: { ...d.qtys, [i]: +e.target.value } })
+                  }
+                />
+              </label>
+            );
+          })}
+          {ret ? (
+            field("Return reason", "reason")
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  edit({
+                    qtys: d.lines.map((l) => l.qty - l.delivered - l.cancelled),
+                  })
+                }
+              >
+                Fill remaining quantities
+              </button>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!d.close}
+                  onChange={(e) => edit({ close: e.target.checked })}
+                />
+                Cancel all undelivered quantities
+              </label>
+            </>
+          )}
+        </>
+      );
+      break;
+    }
+  }
+  effect(() => {
+    let fn = (e) => {
+      if (e.key === "Escape") open(null);
+    };
+    window.addEventListener("keydown", fn);
+    return () => window.removeEventListener("keydown", fn);
+  }, []);
+  return (
+    <div
+      className="shade"
+      onMouseDown={(e) => e.target === e.currentTarget && open(null)}
+    >
+      <form className="drawer" onSubmit={submit}>
+        <div className="bar">
+          <h2>{title}</h2>
+          <button
+            type="button"
+            className="bare"
+            aria-label="Close"
+            onClick={() => open(null)}
+          >
+            <X />
+          </button>
+        </div>
+        <section className="stack">
+          {body}
+          {["Products", "Users"].includes(k) && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={!!d.active}
+                onChange={(e) => edit({ active: e.target.checked })}
+              />
+              Active
+            </label>
+          )}
+        </section>
+        {error && <div className="error">{error}</div>}
+        {!["Detail", "Notifications"].includes(k) && (
+          <footer>
+            <button
+              type="button"
+              onClick={() => {
+                if (k === "Filters") {
+                  filter({});
+                  resetPage();
+                }
+                open(null);
+              }}
+            >
+              {k === "Filters" ? "Reset" : "Close"}
+            </button>
+            <button
+              className="primary"
+              disabled={
+                busy ||
+                loc ||
+                (k === "Orders" && quote?.signature !== signature)
+              }
+            >
+              {saveLabel}
+            </button>
+          </footer>
+        )}
+      </form>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);
