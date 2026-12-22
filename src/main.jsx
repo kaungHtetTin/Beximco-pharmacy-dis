@@ -1301,7 +1301,7 @@ function RecordPanel(props) {
           disabled={disabled}
           required={attrs.required}
           onCreate={
-            key === "customerId" && k === "Orders"
+            key === "customerId" && (k === "Orders" || k === "Visits")
               ? startCustomer
               : key === "doctor" && k === "Calls"
                 ? startDoctor
@@ -1536,7 +1536,13 @@ function RecordPanel(props) {
   function selectNewProfile(profile) {
     rememberProfiles((items) => [profile, ...items]);
     if (k === "Calls") edit({ doctor: profile.id, gps: profile.gps });
-    else edit({ customerId: profile.id, gps: d.customerId ? "" : d.gps });
+    else {
+      const draftGps = d.customerId ? "" : d.gps;
+      edit({
+        customerId: profile.id,
+        gps: k === "Visits" ? draftGps || profile.gps || "" : draftGps,
+      });
+    }
     showProfile(null);
     props.refresh();
   }
@@ -1910,18 +1916,11 @@ function RecordPanel(props) {
               edit({
                 customerId: Number(v),
                 gps:
-                  k === "Visits"
-                    ? list("Customers").find((x) => x.id == v)?.gps
-                    : "",
+                  k === "Visits" ? customers.find((x) => x.id == v)?.gps : "",
               }),
           )}
           {!shop && (
-            <button
-              type="button"
-              onClick={() =>
-                k === "Orders" ? startCustomer() : add("Customers")
-              }
-            >
+            <button type="button" onClick={() => startCustomer()}>
               Add customer
             </button>
           )}
