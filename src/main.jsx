@@ -296,12 +296,17 @@ function Workspace({
     (!f.product ||
       r.id == f.product ||
       r.lines?.some((x) => x.product == f.product));
-  const period =
+  const defaultDates =
     page === "Overview"
-      ? { from: day(-6), to: today, ...f }
+      ? { from: day(-6), to: today }
       : page === "Performance"
-        ? { from: today, to: today, ...f }
-        : f;
+        ? { from: today, to: today }
+        : {};
+  const period = { ...defaultDates, ...f };
+  const filterCount = Object.entries(f).filter(
+    ([key, value]) => value && value !== defaultDates[key],
+  ).length;
+  const filterButton = React.useRef(null);
   const orders = list("Orders").filter(matches),
     range = orders.filter((r) => within(r.created, period)),
     ev = events(orders).filter((e) => within(e.at, period));
@@ -563,10 +568,29 @@ function Workspace({
                   <KeyRound /> Change my password
                 </button>
               ) : (
-                <button onClick={() => add("Filters")}>
-                  <SlidersHorizontal />
-                  Filters {Object.values(f).filter(Boolean).length || ""}
-                </button>
+                <div className="filter-controls">
+                  <button ref={filterButton} onClick={() => add("Filters")}>
+                    <SlidersHorizontal />
+                    Filters
+                    {filterCount > 0 && (
+                      <span className="filter-count">{filterCount}</span>
+                    )}
+                  </button>
+                  {filterCount > 0 && (
+                    <button
+                      type="button"
+                      aria-label="Clear all filters"
+                      title="Clear all filters"
+                      onClick={() => {
+                        filter({});
+                        paginate(0);
+                        filterButton.current.focus();
+                      }}
+                    >
+                      <X />
+                    </button>
+                  )}
+                </div>
               )}
               {create.includes(action) && (
                 <button className="primary" onClick={() => add(action)}>

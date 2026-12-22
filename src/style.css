@@ -247,6 +247,33 @@ article {
 .legend > div {
   justify-content: space-between;
 }
+.filter-controls {
+  display: flex;
+}
+.filter-controls button:not(:only-child):first-child {
+  border-radius: 6px 0 0 6px;
+}
+.filter-controls button:last-child:not(:only-child) {
+  border-radius: 0 6px 6px 0;
+  border-left: 0;
+  padding: 0;
+  width: 36px;
+}
+.filter-controls button:focus-visible {
+  z-index: 1;
+}
+.filter-count {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--blue);
+  color: white;
+  font-size: 12px;
+  font-weight: 650;
+}
 .title {
   margin-bottom: 24px;
   flex-wrap: wrap;
