@@ -175,7 +175,27 @@ try {
         "phone" => "0987654",
         "gps" => "16.91,96.22",
     ];
+    denied(fn() => handle($rep, "Orders", $d));
+    denied(fn() => handle($rep, "Orders", $d + ["saleGps" => "91,96"]));
+    $d["saleGps"] = "16.81,96.19";
+    $countVisits = fn() => (int) query(
+        "SELECT COUNT(*) FROM records WHERE kind='Visits'",
+    )->fetchColumn();
+    $before = $countVisits();
+    handle($rep, "Orders", $d);
+    check($countVisits() === $before);
+    $d["logVisit"] = true;
     $order = handle($rep, "Orders", $d);
+    check($countVisits() === $before + 1);
+    $linked = record(
+        query("SELECT MAX(id) FROM records WHERE kind='Visits'")->fetchColumn(),
+        "Visits",
+    );
+    check(
+        $linked["orderId"] === $order &&
+            $linked["saleGps"] === $d["saleGps"] &&
+            $linked["gps"] === $d["gps"],
+    );
     $saved = record($order, "Orders");
     check(
         $saved["doctorName"] === "Test" &&
@@ -189,10 +209,15 @@ try {
     handle($hq, "Products", $p);
     $d += ["id" => $order, "version" => 1];
     check(handle($rep, "quote", $d)["total"] === 534800);
+    $d["saleGps"] = "0,0";
     $d["gps"] = "";
     $d["address"] = "New delivery street";
     $d["phone"] = "";
     handle($rep, "Orders", $d);
+    check(
+        record($order, "Orders")["saleGps"] === "16.81,96.19" &&
+            $countVisits() === $before + 1,
+    );
     $original = record($shop, "Customers");
     check(
         $original["gps"] === $gps &&
@@ -282,7 +307,9 @@ try {
         check(
             in_array($r["kind"], ["Orders", "Products"]) &&
                 $r["dist"] === "GHI" &&
-                !isset($r["catalog"]),
+                !isset($r["catalog"]) &&
+                !isset($r["saleGps"]) &&
+                !isset($r["logVisit"]),
         );
         if ($r["id"] === $order) {
             check(

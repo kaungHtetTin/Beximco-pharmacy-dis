@@ -157,7 +157,12 @@ function scope($u)
             continue;
         }
         if ($role === "Distributor") {
-            unset($x["customerId"], $x["catalog"]);
+            unset(
+                $x["customerId"],
+                $x["catalog"],
+                $x["saleGps"],
+                $x["logVisit"],
+            );
         } elseif ($x["kind"] === "Orders") {
             if ($role !== "MPO" || $x["status"] !== "Pending") {
                 unset($x["catalog"]);

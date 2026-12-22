@@ -1,3 +1,4 @@
+import { Locations, RepPosition, devicePosition } from "./Locations";
 import PasswordField from "./PasswordField";
 import { Avatar, ProfileFields } from "./Profile";
 import SearchSelect from "./SearchSelect";
@@ -309,7 +310,16 @@ function Workspace({
         net = monthly?.[u.code]?.[m] ?? 0;
       return {
         ...u,
-        visits: new Set([...os, ...vs].map((r) => r.customerId)).size,
+        visits: new Set(
+          [...os.filter((r) => r.logVisit === undefined), ...vs].map(
+            (r) => r.customerId,
+          ),
+        ).size,
+        noOrder: new Set(
+          vs
+            .filter((v) => !os.some((o) => o.customerId === v.customerId))
+            .map((v) => v.customerId),
+        ).size,
         shops: new Set(os.map((r) => r.customerId)).size,
         calls: list("Calls").filter((r) => by(r) && within(r.created, period))
           .length,
@@ -573,6 +583,7 @@ function Workspace({
                 </div>
                 <span>{data.length} records</span>
               </div>
+              <Locations key={page} rows={data} overview />
               <Table
                 {...{ page, detail, go, add, office, me, username }}
                 data={data.slice(pg * 15, pg * 15 + 15)}
@@ -667,7 +678,7 @@ function Table({
       "Returns",
       "Net sales",
     ],
-    Visits: ["Customer", "MPO", "Visit time", "Notes"],
+    Visits: ["Customer", "MPO", "Visit time", "Order", "Notes"],
     Calls: ["Doctor", "Clinic", "MPO", "Promoted", "Samples", "Visit time"],
     Samples: ["Received", "MPO", "From", "Samples"],
     Customers: ["Customer", "Type", "Phone", "Address", "MPO"],
@@ -737,13 +748,19 @@ function Table({
                   r.name,
                   r.visits,
                   r.shops,
-                  r.visits - r.shops,
+                  r.noOrder,
                   r.calls,
                   ...[r.ordered, r.sent, r.back, r.sent - r.back].map(money),
                 ];
                 break;
               case "Visits":
-                values = [r.name, r.owner, r.created, r.note];
+                values = [
+                  r.name,
+                  r.owner,
+                  r.created,
+                  r.orderId ? orderId({ id: r.orderId }) : "—",
+                  r.note,
+                ];
                 break;
               case "Calls":
                 values = [
@@ -1052,6 +1069,13 @@ function Detail({ d: r, go, add, rep, office, dist, list }) {
         Representative: r.rep,
         TM: r.tm,
         Date: r.date || r.created,
+        "Linked order": r.orderId ? orderId({ id: r.orderId }) : undefined,
+        "Visit log":
+          r.logVisit === undefined
+            ? undefined
+            : r.logVisit
+              ? "Added"
+              : "Not added",
         Type: r.type,
         Contact: r.contact,
         Phone: r.phone,
@@ -1075,16 +1099,7 @@ function Detail({ d: r, go, add, rep, office, dist, list }) {
           </div>
         ) : null,
       )}
-      {r.gps && (
-        <a
-          className="link"
-          href={"https://maps.google.com/?q=" + encodeURIComponent(r.gps)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          View location · {r.gps}
-        </a>
-      )}
+      <Locations rows={[r]} />
       {r.units?.map((u) => (
         <div className="box" key={u.unit}>
           {u.unit} · {u.factor} base units · {money(u.price)} Ks · {u.discount}%
@@ -1544,7 +1559,8 @@ function RecordPanel(props) {
     return (
       <>
         <label>
-          GPS location {optional ? "(optional)" : ""}
+          {k === "Orders" ? "Customer GPS location" : "GPS location"}{" "}
+          {optional ? "(optional)" : ""}
           <input
             placeholder="Latitude,longitude"
             value={d.gps || ""}
@@ -1583,8 +1599,17 @@ function RecordPanel(props) {
           }}
         >
           <Navigation />
-          {loc ? "Locating…" : "Get current location"}
+          {loc
+            ? "Locating…"
+            : k === "Orders"
+              ? "Use device location for customer"
+              : "Get current location"}
         </button>
+        {k === "Orders" ? (
+          <RepPosition order={d} edit={edit} />
+        ) : (
+          <Locations rows={[{ ...d, kind: k }]} />
+        )}
       </>
     );
   }
@@ -1702,8 +1727,11 @@ function RecordPanel(props) {
     try {
       if (k === "Profile" && d.newPassword !== d.confirmPassword)
         throw Error("New passwords do not match");
+      const capture =
+        k === "Orders" && !d.id ? { saleGps: await devicePosition() } : {};
       let x = await api(k, {
         ...d,
+        ...capture,
         confirmed: quote?.total,
         preview: quote?.lines,
       });
@@ -2357,7 +2385,7 @@ function RecordPanel(props) {
               <X />
             </button>
           </div>
-          <section className="stack">
+          <section className="stack" inert={busy && k === "Orders"}>
             {body}
             {["Products", "Users"].includes(k) && (
               <label className="check">
@@ -2398,7 +2426,9 @@ function RecordPanel(props) {
                   (k === "Orders" && quote?.signature !== signature)
                 }
               >
-                {saveLabel}
+                {busy && k === "Orders" && !d.id
+                  ? "Locating & submitting…"
+                  : saveLabel}
               </button>
             </footer>
           )}

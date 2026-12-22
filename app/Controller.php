@@ -364,5 +364,26 @@ function handle($u, $action, $d)
         "status" => "Pending",
         "events" => [],
     ];
-    return save("Orders", $c, $p + $quote, $d["dist"], $o);
+    // Keep the original observation even if delivery details change later.
+    if ($o) {
+        $p += array_intersect_key($o, ["saleGps" => true, "logVisit" => true]);
+    } else {
+        $p["saleGps"] = location(["gps" => $d["saleGps"] ?? ""]);
+        $p["logVisit"] = ($d["logVisit"] ?? false) === true;
+    }
+    $orderId = save("Orders", $c, $p + $quote, $d["dist"], $o);
+    if (!$o && $p["logVisit"]) {
+        save("Visits", $c, [
+            "orderId" => $orderId,
+            "customerId" => $p["customerId"],
+            "name" => $p["name"],
+            "address" => $p["address"],
+            "phone" => $p["phone"],
+            "gps" => $p["gps"],
+            "saleGps" => $p["saleGps"],
+            "tm" => $p["tm"],
+            "note" => "Order visit",
+        ]);
+    }
+    return $orderId;
 }

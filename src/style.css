@@ -58,7 +58,7 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
-svg {
+svg:not(.leaflet-overlay-pane svg) {
   width: 17px;
   height: 17px;
   stroke-width: 1.8;
@@ -1156,4 +1156,28 @@ dialog:has(.lookup) {
   .movement .sale-hint {
     display: block;
   }
+}
+.gps-block {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.gps-block a.link {
+  overflow-wrap: anywhere;
+}
+.gps-overview {
+  padding: 0 18px 14px;
+}
+.gps-overview button {
+  justify-self: start;
+}
+.gps-map {
+  height: min(320px, 44dvh);
+  min-height: 210px;
+  border-radius: 6px;
+  isolation: isolate;
+  z-index: 0;
+}
+.gps-map .leaflet-popup-content {
+  overflow-wrap: anywhere;
 }
