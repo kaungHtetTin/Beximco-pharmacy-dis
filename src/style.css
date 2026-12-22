@@ -1044,3 +1044,93 @@ dialog:has(.lookup) {
 .password-field button:hover {
   color: var(--blue);
 }
+
+.record-dialog:has(.sale-lines) {
+  width: min(920px, 100vw - 24px);
+}
+.sale-lines {
+  min-width: 0;
+  gap: 10px;
+}
+.sale-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.sale-lines table {
+  min-width: 690px;
+  font-variant-numeric: tabular-nums;
+}
+.sale-lines tr {
+  cursor: default;
+}
+.sale-lines :is(th, td) {
+  padding: 10px 9px;
+  width: auto;
+  max-width: none;
+  color: #394b65;
+  text-align: right;
+  overflow: visible;
+}
+.sale-lines th {
+  border-top: none;
+  background: #f1f6ff;
+}
+.sale-lines :is(th, td):nth-child(-n + 2) {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sale-lines td:first-child {
+  width: 35%;
+  min-width: 210px;
+}
+.sale-lines td:nth-child(2) {
+  min-width: 110px;
+}
+.sale-lines td:nth-child(3) {
+  min-width: 92px;
+}
+.sale-lines td:nth-child(7) {
+  width: 44px;
+  padding-inline: 3px;
+}
+.sale-lines .field-title,
+.sale-lines .lookup label {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.sale-lines :is(select, input[type="number"]) {
+  margin: 0;
+}
+.sale-lines input[type="number"] {
+  text-align: right;
+}
+.sale-lines .gift-row,
+.sale-lines .gift-row .badge {
+  background: #effaf6;
+  color: #08765a;
+}
+.sale-lines h2 b {
+  color: var(--blue);
+}
+.sale-hint {
+  display: none;
+}
+@media (max-width: 820px) {
+  .sale-hint {
+    display: block;
+    color: var(--muted);
+  }
+}
+.sale-lines .lookup__single-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sale-lines td:nth-child(3) input {
+  width: 82px;
+  margin-left: auto;
+}

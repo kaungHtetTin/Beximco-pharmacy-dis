@@ -1112,11 +1112,12 @@ function Detail({ d: r, go, add, rep, office, dist, list }) {
           ))}
         </>
       )}
-      {r.items?.map((i, n) => (
-        <div className="box" key={n}>
-          {i.name} · {i.qty} {i.unit}
-        </div>
-      ))}
+      {!order &&
+        r.items?.map((i, n) => (
+          <div className="box" key={n}>
+            {i.name} · {i.qty} {i.unit}
+          </div>
+        ))}
       {product && office && (
         <button type="button" onClick={() => add("Products", r)}>
           Edit medicine
@@ -1204,28 +1205,66 @@ function Detail({ d: r, go, add, rep, office, dist, list }) {
     </div>
   );
 }
-function Lines({ quote }) {
+function Lines({ quote, children, addItem }) {
+  const editing = !!addItem;
+  const lines = (quote?.lines || []).filter((l) => !editing || l.free);
   return (
-    <div className="stack">
-      {quote.lines.map((l, i) => (
-        <div key={i} className="box">
-          <div className="between">
-            <strong>{l.name}</strong>
-            <b>{l.free ? "FOC" : money(l.amount) + " Ks"}</b>
-          </div>
-          <sub>
-            {l.qty} {l.unit} × {money(l.price)} Ks · {l.discount}% off
-          </sub>
-          {!!(l.delivered + l.cancelled) && (
-            <sub>
-              Delivered {l.delivered} · Returned {l.returned} · Cancelled{" "}
-              {l.cancelled}
-            </sub>
-          )}
-        </div>
-      ))}
+    <div className="stack sale-lines">
+      <div className="between">
+        <h2>Order items</h2>
+        {addItem}
+      </div>
+      <div
+        className="sale-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Order items"
+      >
+        <table aria-label="Order items">
+          <thead>
+            <tr>
+              <th scope="col">Medicine</th>
+              <th scope="col">Unit</th>
+              <th scope="col">Qty</th>
+              <th scope="col">Price (Ks)</th>
+              <th scope="col">Discount</th>
+              <th scope="col">Amount (Ks)</th>
+              {editing && <th scope="col" aria-label="Remove item" />}
+            </tr>
+          </thead>
+          <tbody>
+            {children}
+            {lines.map((l, i) => (
+              <tr key={i} className={l.free ? "gift-row" : undefined}>
+                <td>
+                  <strong>{l.name}</strong>
+                  {!!(l.delivered || l.returned || l.cancelled) && (
+                    <sub>
+                      Delivered {l.delivered} · Returned {l.returned} ·
+                      Cancelled {l.cancelled}
+                    </sub>
+                  )}
+                </td>
+                <td>{l.unit}</td>
+                <td>{l.qty}</td>
+                <td>{money(l.price)}</td>
+                <td>{l.discount}%</td>
+                <td>
+                  {l.free ? (
+                    <span className="badge">FOC</span>
+                  ) : (
+                    <b>{money(l.amount)}</b>
+                  )}
+                </td>
+                {editing && <td />}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <small className="sale-hint">Scroll sideways to see all columns</small>
       <h2 className="between">
-        Order total <b>{money(quote.total)} Ks</b>
+        Order total <b>{quote ? money(quote.total) + " Ks" : "—"}</b>
       </h2>
     </div>
   );
@@ -1367,7 +1406,7 @@ function RecordPanel(props) {
     }
     return (
       <label>
-        {label}
+        <span className="field-title">{label}</span>
         {choices ? (
           <select {...attrs}>
             <option value="">{k === "Filters" ? "All" : "Select…"}</option>
@@ -1448,53 +1487,75 @@ function RecordPanel(props) {
   const itemChoices =
     k === "Orders" ? products.filter((p) => p.dist === d.dist) : products;
   function items() {
+    const order = k === "Orders";
+    const current = quote?.signature === signature ? quote : null;
+    const addItem = plus("Add item", ["items"], d.items, { qty: 1 });
+    const rows = d.items.map((item, i) => {
+      const path = ["items", i],
+        p =
+          d.catalog?.[item.product] ||
+          products.find((x) => x.id == item.product);
+      const medicine = field(
+        "Medicine",
+        "product",
+        options(itemChoices),
+        null,
+        true,
+        item,
+        path,
+        (v) => update(path, { product: v, qty: 1 }),
+      );
+      const unit = field(
+        "Unit",
+        "unit",
+        p?.units.map((u) => u.unit) || [],
+        null,
+        true,
+        item,
+        path,
+      );
+      const qty = field("Quantity", "qty", null, "number", true, item, path);
+      const del = remove(["items"], d.items, i);
+      if (!order)
+        return (
+          <div key={i} className="box stack">
+            <div className="line">
+              {medicine}
+              {del}
+            </div>
+            <div className="line">
+              {unit}
+              {qty}
+            </div>
+          </div>
+        );
+      const line = current?.lines[i];
+      const rate = line || p?.units.find((u) => u.unit === item.unit);
+      return (
+        <tr key={i}>
+          <td>{medicine}</td>
+          <td>{unit}</td>
+          <td>{qty}</td>
+          <td>{rate ? money(rate.price) : "—"}</td>
+          <td>{rate ? rate.discount + "%" : "—"}</td>
+          <td>
+            <b>{line ? money(line.amount) : "—"}</b>
+          </td>
+          <td>{del}</td>
+        </tr>
+      );
+    });
+    if (order)
+      return (
+        <Lines quote={current} addItem={addItem}>
+          {rows}
+        </Lines>
+      );
     return (
       <>
-        <h2>{k === "Orders" ? "Order items" : "Sample items"}</h2>
-        {d.items.map((item, i) => {
-          const path = ["items", i],
-            p =
-              d.catalog?.[item.product] ||
-              products.find((x) => x.id == item.product);
-          return (
-            <div className="box stack" key={i}>
-              <div className="line">
-                {field(
-                  "Medicine",
-                  "product",
-                  options(itemChoices),
-                  null,
-                  true,
-                  item,
-                  path,
-                  (v) => update(path, { product: v, qty: 1 }),
-                )}
-                {remove(["items"], d.items, i)}
-              </div>
-              <div className="line">
-                {field(
-                  "Unit",
-                  "unit",
-                  p?.units.map((u) => u.unit) || [],
-                  null,
-                  true,
-                  item,
-                  path,
-                )}
-                {field("Quantity", "qty", null, "number", true, item, path)}
-              </div>
-              {k === "Orders" &&
-                p?.units
-                  .filter((u) => u.unit === item.unit)
-                  .map((u) => (
-                    <sub key={u.unit}>
-                      {money(u.price)} Ks per {u.unit} · {u.discount}% discount
-                    </sub>
-                  ))}
-            </div>
-          );
-        })}
-        {plus("Add item", ["items"], d.items, { qty: 1 })}
+        <h2>Sample items</h2>
+        {rows}
+        {addItem}
       </>
     );
   }
@@ -2087,7 +2148,7 @@ function RecordPanel(props) {
               )}
               {field("Requested delivery", "delivery", null, "datetime-local")}
               {items()}
-              {quote && <Lines quote={quote} />}
+
               {field("Payment type", "payment", [
                 "Cash",
                 "Credit",
