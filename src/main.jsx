@@ -1,4 +1,9 @@
-import { Locations, RepPosition, devicePosition } from "./Locations";
+import {
+  Locations,
+  RepPosition,
+  devicePosition,
+  individualMap,
+} from "./Locations";
 import PasswordField from "./PasswordField";
 import { Avatar, ProfileFields } from "./Profile";
 import SearchSelect from "./SearchSelect";
@@ -583,7 +588,7 @@ function Workspace({
                 </div>
                 <span>{data.length} records</span>
               </div>
-              {page !== "Orders" && (
+              {!individualMap(page) && (
                 <Locations key={page} rows={data} overview />
               )}
               <Table

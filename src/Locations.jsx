@@ -112,7 +112,10 @@ function googleMaps(gps) {
     "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(gps)
   );
 }
-function MapPanel({ pins, order }) {
+export function individualMap(kind) {
+  return ["Orders", "Visits", "Calls"].includes(kind);
+}
+function MapPanel({ pins, openGoogleMaps }) {
   const node = useRef(null);
   const [failed, setFailed] = useState(false);
   const data = JSON.stringify(pins);
@@ -147,7 +150,7 @@ function MapPanel({ pins, order }) {
         fillOpacity: 1,
         radius: 9,
       }).addTo(map);
-      if (order) {
+      if (openGoogleMaps) {
         marker.bindTooltip(
           group.map((pin) => pin.label).join(" / ") + " · Open in Google Maps",
         );
@@ -173,7 +176,7 @@ function MapPanel({ pins, order }) {
       resize.disconnect();
       map.remove();
     };
-  }, [data, order]);
+  }, [data, openGoogleMaps]);
   return (
     <>
       <div className="gps-map" ref={node} aria-label="Location map" />
@@ -188,7 +191,7 @@ function MapPanel({ pins, order }) {
 export function Locations({ rows, overview = false, preview = false }) {
   const [open, setOpen] = useState(false);
   const pins = points(rows, preview);
-  const order = !overview && rows[0]?.kind === "Orders";
+  const openGoogleMaps = !overview && individualMap(rows[0]?.kind);
   if (!pins.length) return null;
   return (
     <div className={"gps-block" + (overview ? " gps-overview" : "")}>
@@ -203,7 +206,7 @@ export function Locations({ rows, overview = false, preview = false }) {
             rel="noreferrer"
           >
             {p.label} · {p.gps}
-            {order && (
+            {openGoogleMaps && (
               <span
                 style={{
                   display: "inline-block",
@@ -221,7 +224,7 @@ export function Locations({ rows, overview = false, preview = false }) {
         {open ? "Hide map" : "Map view"}
         {overview ? " (" + pins.length + ")" : ""}
       </button>
-      {open && <MapPanel pins={pins} order={order} />}
+      {open && <MapPanel pins={pins} openGoogleMaps={openGoogleMaps} />}
     </div>
   );
 }
