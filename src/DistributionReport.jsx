@@ -1,5 +1,5 @@
 import React from "react";
-import { Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { distributionRows } from "./distribution";
 
 const number = (n) => n.toLocaleString("en-US");
@@ -11,6 +11,27 @@ export default function DistributionReport({
   query,
   search,
 }) {
+  const [exporting, setExporting] = React.useState(false);
+  const [error, setError] = React.useState("");
+  async function download() {
+    setExporting(true);
+    setError("");
+    try {
+      const { exportDistribution } = await import("./exportDistribution");
+      await exportDistribution({
+        rows,
+        productCodes,
+        username,
+        scope,
+        query,
+        filters,
+      });
+    } catch {
+      setError("Excel export failed. Check your connection and try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
   const productCodes = new Map(products.map((p) => [p.id, p.code]));
   const rows = distributionRows(events, filters.product).filter((r) =>
     [r.name, productCodes.get(r.product), r.unit, r.dist, username(r.dist)]
@@ -57,7 +78,21 @@ export default function DistributionReport({
             onChange={(e) => search(e.target.value)}
           />
         </div>
+        <button
+          type="button"
+          className="primary"
+          onClick={download}
+          disabled={exporting || !rows.length}
+        >
+          <Download />
+          {exporting ? "Exporting…" : "Export Excel"}
+        </button>
       </div>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       <p className="distribution-note">
         Net quantity is delivered minus returned. The date range applies to each
         delivery and return on its own date.
