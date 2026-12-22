@@ -941,3 +941,82 @@ dialog:has(.lookup) {
     font-size: 16px;
   }
 }
+.account-row {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 12px;
+  gap: 4px;
+}
+.account-row .profile {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding: 5px;
+  gap: 9px;
+  border-radius: 6px;
+}
+.profile span,
+.profile sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.avatar {
+  flex: none;
+  object-fit: cover;
+}
+.account-avatar {
+  padding: 0;
+  border-radius: 50%;
+}
+.profile-photo {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.profile-photo .avatar {
+  width: 76px;
+  height: 76px;
+  font-size: 24px;
+}
+.profile-photo input[hidden] {
+  display: none;
+}
+.profile-photo sub {
+  margin-top: 8px;
+}
+.password-options {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.password-options summary {
+  color: var(--blue);
+  cursor: pointer;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.password-options summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.password-options[open] summary::after {
+  content: "−";
+}
+.password-options .stack {
+  margin-top: 10px;
+}
+@media (max-width: 400px) {
+  .profile-photo {
+    gap: 12px;
+  }
+  .profile-photo .avatar {
+    width: 54px;
+    height: 54px;
+  }
+  .profile-photo button {
+    padding: 6px;
+  }
+}

@@ -2,7 +2,9 @@
 ini_set("display_errors", "0");
 header("Content-Type: application/json");
 header("Cache-Control: no-store");
-$privateRoot = is_file(__DIR__ . "/../beximco/config.php") ? __DIR__ . "/../beximco" : dirname(__DIR__);
+$privateRoot = is_file(__DIR__ . "/../beximco/config.php")
+    ? __DIR__ . "/../beximco"
+    : dirname(__DIR__);
 if (is_file($privateRoot . "/config.php")) {
     require $privateRoot . "/config.php";
 }
@@ -37,7 +39,10 @@ try {
         query(
             "SELECT demo FROM environment_settings WHERE id=1",
         )->fetchColumn();
-    check(($_SERVER["PATH_INFO"] ?? ("/" . ($_GET["route"] ?? ""))) === "/" . $a, "Invalid endpoint");
+    check(
+        ($_SERVER["PATH_INFO"] ?? "/" . ($_GET["route"] ?? "")) === "/" . $a,
+        "Invalid endpoint",
+    );
     if ($a === "logout") {
         $_SESSION = [];
         session_destroy();
@@ -62,17 +67,17 @@ try {
         }
         session_regenerate_id(true);
         $_SESSION["user"] = $row["code"];
+        $_SESSION["authHash"] = $row["hash"];
         $a = "state";
     }
     if (empty($_SESSION["user"])) {
         respond(["demo" => $demo]);
     }
-    if (
-        !query(
-            "SELECT 1 FROM accounts WHERE code=? AND active=1",
-            $_SESSION["user"],
-        )->fetchColumn()
-    ) {
+    $authHash = query(
+        "SELECT hash FROM accounts WHERE code=? AND active=1",
+        $_SESSION["user"],
+    )->fetchColumn();
+    if (!$authHash || !hash_equals($authHash, $_SESSION["authHash"] ?? "")) {
         session_destroy();
         respond(["demo" => $demo]);
     }
@@ -80,6 +85,7 @@ try {
     $u = account($_SESSION["user"]);
     if ($a === "state") {
         $data = scope($u);
+        $data["me"] += profileFields($u["code"]);
         $data["demo"] = (bool) $demo;
         $db->commit();
         respond($data);
@@ -93,7 +99,17 @@ try {
             $ref,
         );
     }
+    if ($a === "Profile" && ($d["newPassword"] ?? "") !== "") {
+        $newHash = query(
+            "SELECT hash FROM accounts WHERE code=?",
+            $u["code"],
+        )->fetchColumn();
+    }
     $db->commit();
+    if (isset($newHash)) {
+        session_regenerate_id(true);
+        $_SESSION["authHash"] = $newHash;
+    }
     respond(["result" => $ref]);
 } catch (Throwable $e) {
     if (isset($db) && $db->inTransaction()) {

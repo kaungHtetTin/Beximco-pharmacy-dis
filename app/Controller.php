@@ -31,11 +31,116 @@ function samples($rows)
     }
     return $list;
 }
+function profileFields($code)
+{
+    $profile = query(
+        "SELECT phone, photo FROM account_profiles WHERE code=?",
+        $code,
+    )->fetch();
+    return [
+        "phone" => $profile["phone"] ?? "",
+        "photo" => !empty($profile["photo"])
+            ? "data:image/jpeg;base64," . base64_encode($profile["photo"])
+            : null,
+    ];
+}
+function avatarBytes($data)
+{
+    if ($data === null) {
+        return null;
+    }
+    $prefix = "data:image/jpeg;base64,";
+    check(
+        is_string($data) &&
+            strlen($data) <= 350000 &&
+            str_starts_with($data, $prefix),
+        "Invalid profile photo",
+    );
+    $jpeg = base64_decode(substr($data, strlen($prefix)), true);
+    $info = $jpeg ? @getimagesizefromstring($jpeg) : false;
+    check(
+        $info &&
+            $info[2] === IMAGETYPE_JPEG &&
+            $info[0] === 256 &&
+            $info[1] === 256 &&
+            str_ends_with($jpeg, "\xff\xd9"),
+        "Invalid profile photo",
+    );
+    if (function_exists("imagecreatefromstring")) {
+        $image = @imagecreatefromstring($jpeg);
+        check($image, "Invalid profile photo");
+        ob_start();
+        imagejpeg($image, null, 90);
+        $jpeg = ob_get_clean();
+        check($jpeg, "Could not process photo");
+    }
+    return $jpeg;
+}
+function updateProfile($code, $d)
+{
+    $name = requiredText($d["name"] ?? "");
+    check(
+        preg_match('/^.{1,120}$/uD', $name),
+        "Use a name of 120 characters or fewer",
+    );
+    $phone = $d["phone"] ?? "";
+    check(
+        is_string($phone) && preg_match('/^[0-9၀-၉+(). -]{0,40}$/uD', $phone),
+        "Check your phone number",
+    );
+    $hash = query(
+        "SELECT hash FROM accounts WHERE code=? AND active=1 FOR UPDATE",
+        $code,
+    )->fetchColumn();
+    check($hash, "Account unavailable");
+    $next = $d["newPassword"] ?? "";
+    $current = $d["currentPassword"] ?? "";
+    $confirm = $d["confirmPassword"] ?? "";
+    if ($next !== "" || $current !== "" || $confirm !== "") {
+        check(
+            is_string($current) &&
+                $current !== "" &&
+                password_verify($current, $hash),
+            "Current password is incorrect",
+        );
+        check(
+            is_string($next) &&
+                strlen($next) <= 72 &&
+                preg_match('/^.{10,}$/uD', $next) &&
+                !str_contains($next, "\0"),
+            "Use at least 10 characters and at most 72 bytes",
+        );
+        check($next === $confirm, "New passwords do not match");
+        check($next !== $current, "Choose a different password");
+        $hash = password_hash($next, PASSWORD_DEFAULT);
+    }
+    $change = array_key_exists("photo", $d);
+    $photo = $change ? avatarBytes($d["photo"]) : null;
+    query(
+        "UPDATE accounts SET name=?,hash=? WHERE code=?",
+        $name,
+        $hash,
+        $code,
+    );
+    query(
+        "INSERT INTO account_profiles(code,phone,photo) VALUES(?,?,?) ON DUPLICATE KEY UPDATE phone=?,photo=IF(?, ?,photo)",
+        $code,
+        trim($phone),
+        $photo,
+        trim($phone),
+        (int) $change,
+        $photo,
+    );
+    return $code;
+}
 function handle($u, $action, $d)
 {
     $c = $u["code"];
     $role = $u["role"];
     $id = $d["id"] ?? null;
+    if ($action === "Profile") {
+        return updateProfile($c, $d);
+    }
     if ($role === "Office") {
         if ($action === "Users") {
             $code = requiredText($d["code"]);

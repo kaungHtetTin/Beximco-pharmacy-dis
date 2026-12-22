@@ -17,6 +17,42 @@ try {
     $dis = account("GHI");
     $tm = account("Y-110");
     $code = bin2hex(random_bytes(3));
+    foreach ([$hq, $rep, $dis, $tm] as $actor) {
+        $profile = [
+            "name" => "Test " . $actor["role"],
+            "phone" => "09123456",
+            "code" => "OTHER",
+            "role" => "Office",
+            "tm" => "OTHER",
+            "active" => false,
+        ];
+        check(handle($actor, "Profile", $profile) === $actor["code"]);
+        $updated = account($actor["code"]);
+        check(
+            $updated["name"] === $profile["name"] &&
+                $updated["role"] === $actor["role"] &&
+                $updated["tm"] === $actor["tm"],
+        );
+        check(profileFields($actor["code"])["phone"] === "09123456");
+        denied(
+            fn() => handle(
+                $actor,
+                "Profile",
+                $profile + ["photo" => "data:image/jpeg;base64,YWJj"],
+            ),
+        );
+        denied(
+            fn() => handle(
+                $actor,
+                "Profile",
+                $profile + [
+                    "currentPassword" => "wrong",
+                    "newPassword" => "test password",
+                    "confirmPassword" => "test password",
+                ],
+            ),
+        );
+    }
     function make($code, $dist)
     {
         global $hq;

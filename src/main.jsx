@@ -1,3 +1,4 @@
+import { Avatar, ProfileFields } from "./Profile";
 import SearchSelect from "./SearchSelect";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
@@ -340,6 +341,10 @@ function Workspace({
   );
   const add = (k, d = {}) => open({ kind: k, d }),
     detail = (r) => open({ kind: "Detail", d: r });
+  function showProfileSettings() {
+    if (innerWidth <= 850) toggle(false);
+    add("Profile", { name: me.name, phone: me.phone || "" });
+  }
   const create = office
     ? ["Products", "Users", "Targets"]
     : rep
@@ -438,23 +443,32 @@ function Workspace({
             </select>
           </label>
         )}
-        <button className="profile" onClick={logout} title="Sign out">
-          <b className="avatar">
-            {me.name
-              .split(" ")
-              .map((s) => s[0])
-              .slice(0, 2)}
-          </b>
-          <span>
-            {me.name}
-            <sub>
-              {me.role === "Office"
-                ? "Company Office"
-                : me.role + " · " + me.code}
-            </sub>
-          </span>
-          <LogOut />
-        </button>
+        <div className="account-row">
+          <button
+            className="profile"
+            onClick={showProfileSettings}
+            title="My profile"
+            aria-label="My profile"
+          >
+            <Avatar {...me} />
+            <span>
+              {me.name}
+              <sub>
+                {me.role === "Office"
+                  ? "Company Office"
+                  : me.role + " · " + me.code}
+              </sub>
+            </span>
+          </button>
+          <button
+            className="bare"
+            title="Sign out"
+            aria-label="Sign out"
+            onClick={logout}
+          >
+            <LogOut />
+          </button>
+        </div>
       </aside>
       <main>
         <header>
@@ -483,8 +497,13 @@ function Workspace({
               {alerts[0]?.at > read && <i />}
             </button>
           )}
-          <button className="avatar mobile" onClick={() => toggle(!nav)}>
-            {me.name[0]}
+          <button
+            className="bare account-avatar"
+            onClick={showProfileSettings}
+            aria-label="Open profile"
+            title="My profile"
+          >
+            <Avatar {...me} />
           </button>
         </header>
         <article>
@@ -532,7 +551,7 @@ function Workspace({
                 <span>{data.length} records</span>
               </div>
               <Table
-                {...{ page, detail, go, add, office, username }}
+                {...{ page, detail, go, add, office, me, username }}
                 data={data.slice(pg * 15, pg * 15 + 15)}
               />
               {data.length > 15 && (
@@ -577,7 +596,16 @@ function Workspace({
 function Status({ r }) {
   return <span className={"badge b" + group(r)}>{r.status}</span>;
 }
-function Table({ data, page, detail, go, add, office, username = (x) => x }) {
+function Table({
+  data,
+  page,
+  detail,
+  go,
+  add,
+  office,
+  me,
+  username = (x) => x,
+}) {
   let columns = {
     Orders: [
       "Order ID",
@@ -730,7 +758,10 @@ function Table({ data, page, detail, go, add, office, username = (x) => x }) {
                       }
                     : {}),
                 });
-              else if (page === "Users") add(page, { ...r, editing: true });
+              else if (page === "Users")
+                r.code === me.code
+                  ? add("Profile", { name: me.name, phone: me.phone || "" })
+                  : add(page, { ...r, editing: true });
               else detail(r);
             }
             return (
@@ -1481,6 +1512,8 @@ function RecordPanel(props) {
     wait(true);
     err("");
     try {
+      if (k === "Profile" && d.newPassword !== d.confirmPassword)
+        throw Error("New passwords do not match");
       let x = await api(k, {
         ...d,
         confirmed: quote?.total,
@@ -1618,6 +1651,11 @@ function RecordPanel(props) {
       names[k] ||
       k;
   switch (k) {
+    case "Profile":
+      title = "My profile";
+      saveLabel = "Save changes";
+      body = <ProfileFields {...{ me, d, edit, busy, wait, err }} />;
+      break;
     case "Detail":
       title = names[d.kind] + " · Details";
       body = <Detail {...props} />;

@@ -46,3 +46,9 @@ This first version refreshes the authorized dataset and paginates in the browser
 ## Shared hosting layout
 
 Only the contents of public/ belong inside public_html. Keep app/, setup.php, and schema.sql in a private sibling folder named beximco. Use a private beximco/config.php to set DB_DSN, DB_USER, DB_PASS, DEMO=0 and COOKIE_SECURE=1 using putenv. Load the same configuration before running setup.php from the command line. Supply ADMIN_PASSWORD only for initial setup. Do not store credentials in the repository or in the document root. The bundled frontend uses the query route form of the PHP endpoint so it works without PATH_INFO. Run npm run build after UI changes and stage only the referenced new assets.
+
+## My profile
+
+Every signed-in user can open My profile from the header avatar or the sidebar name. Change your display name, optional phone number and profile photo, then save. JPG, PNG and WebP files up to 5 MB are center-cropped to a square and converted to a 256px JPEG in the browser. The server stores the photo in MySQL and returns it only to its owner. Only the name appears in other users' authorized lists. Changing a password requires the current password and ends other sessions on their next request. Account code, role, active status and TM assignment are outside self-service controls.
+
+For an existing installation, run the account_profiles CREATE TABLE statement from schema.sql before deploying the updated PHP files. Existing sessions from older versions must sign in again.

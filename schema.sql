@@ -10,3 +10,9 @@ CREATE TABLE IF NOT EXISTS records(
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS audit(id bigint AUTO_INCREMENT PRIMARY KEY, actor varchar(32), action varchar(50), ref varchar(64), logged timestamp DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS environment_settings (id tinyint PRIMARY KEY,demo boolean NOT NULL DEFAULT false) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS account_profiles(
+ code varchar(32) PRIMARY KEY,
+ phone varchar(40) NOT NULL DEFAULT '',
+ photo MEDIUMBLOB,
+ FOREIGN KEY(code) REFERENCES accounts(code) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
