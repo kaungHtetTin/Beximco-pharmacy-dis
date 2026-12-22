@@ -24,3 +24,9 @@ CREATE TABLE IF NOT EXISTS remember_tokens (
  expires_at BIGINT NOT NULL,
  INDEX(code), INDEX(expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS app_icons (
+ size_px SMALLINT PRIMARY KEY,
+ revision CHAR(24) NOT NULL,
+ image MEDIUMBLOB NOT NULL
+) ENGINE=InnoDB;

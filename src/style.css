@@ -1314,3 +1314,25 @@ dialog:has(.lookup) {
   color: #164fb3;
   font-size: 18px;
 }
+.icon-field {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.icon-field img {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.icon-field input[hidden] {
+  display: none;
+}
+.icon-field sub {
+  margin: 4px 0 12px;
+}
+.icon-field .actions {
+  flex-wrap: wrap;
+}

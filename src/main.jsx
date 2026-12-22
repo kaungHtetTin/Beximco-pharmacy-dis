@@ -1,3 +1,4 @@
+import Branding, { applyIcons, useIcons } from "./Branding";
 import SearchInput from "./SearchInput";
 import DistributionReport from "./DistributionReport";
 import { reportProducts } from "./distribution";
@@ -13,6 +14,7 @@ import SearchSelect from "./SearchSelect";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
   ShoppingBag,
@@ -121,19 +123,23 @@ const total = (orders) =>
 const within = (d, f) =>
   (!f.from || d.slice(0, 10) >= f.from) && (!f.to || d.slice(0, 10) <= f.to);
 async function api(action, data = {}) {
-  let r = await fetch("/api.php?route=" + action, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-App": "MedRoute" },
-    body: JSON.stringify({ ...data, action }),
-  });
+  let r = await fetch(
+    action === "Branding" ? "/branding.php" : "/api.php?route=" + action,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-App": "MedRoute" },
+      body: JSON.stringify({ ...data, action }),
+    },
+  );
   let x = await r.json();
   if (x.error) throw Error(x.error);
   return x;
 }
 function Logo() {
+  const icons = useIcons();
   return (
     <div className="logo">
-      <img src="/icon192.png" />
+      <img src={icons[192] || "/icon192.png"} alt="" />
       Beximco Pharma
     </div>
   );
@@ -459,6 +465,16 @@ function Workspace({
                   </button>
                 );
               })}
+              {office && g === "Administration" && (
+                <button
+                  onClick={() => {
+                    if (innerWidth <= 850) toggle(false);
+                    add("Branding");
+                  }}
+                >
+                  <ImageIcon /> App icons
+                </button>
+              )}
             </section>
           ))}
         </nav>
@@ -1789,6 +1805,7 @@ function RecordPanel(props) {
         preview: quote?.lines,
       });
       if (!x.result) throw Error("Sign in again");
+      if (k === "Branding") applyIcons(x.icons);
       if (props.onProfileSaved) {
         props.onProfileSaved({
           ...d,
@@ -1922,6 +1939,11 @@ function RecordPanel(props) {
       names[k] ||
       k;
   switch (k) {
+    case "Branding":
+      title = "App icons";
+      saveLabel = "Save changes";
+      body = <Branding {...{ d, edit, busy, wait, err }} />;
+      break;
     case "Profile":
       title = props.passwordOnly ? "Change my password" : "My profile";
       saveLabel = "Save changes";
@@ -2487,6 +2509,9 @@ function RecordPanel(props) {
                 disabled={
                   busy ||
                   loc ||
+                  (k === "Branding" &&
+                    d.app === undefined &&
+                    d.favicon === undefined) ||
                   (k === "Orders" && quote?.signature !== signature)
                 }
               >
