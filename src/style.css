@@ -1134,3 +1134,26 @@ dialog:has(.lookup) {
   width: 82px;
   margin-left: auto;
 }
+.movement td:first-child {
+  min-width: 156px;
+  width: 24%;
+}
+.movement td:nth-child(2) {
+  min-width: 54px;
+}
+.movement td:nth-child(7) {
+  width: auto;
+  padding-inline: 9px;
+}
+.movement input:disabled {
+  background: #f2f5f9;
+  cursor: not-allowed;
+}
+.movement input:invalid {
+  border-color: #c33b40;
+}
+@media (max-width: 920px) {
+  .movement .sale-hint {
+    display: block;
+  }
+}

@@ -1205,6 +1205,117 @@ function Detail({ d: r, go, add, rep, office, dist, list }) {
     </div>
   );
 }
+function ItemTable({ title, children }) {
+  return (
+    <>
+      <div
+        className="sale-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label={title}
+      >
+        <table aria-label={title}>{children}</table>
+      </div>
+      <small className="sale-hint">Scroll sideways to see all columns</small>
+    </>
+  );
+}
+function MovementLines({ order, ret, edit }) {
+  const title = ret ? "Return" : "Delivery";
+  const rows = order.lines.map((line, i) => {
+    const prior = ret ? line.returned : line.delivered;
+    const available =
+      (ret ? line.delivered : line.qty - line.cancelled) - prior;
+    const qty = order.qtys?.[i] ?? "";
+    const n = Number(qty);
+    // Match the cumulative rounding for partial quantities in Sales.php.
+    const valueAt = (count) => Math.round((line.amount * count) / line.qty);
+    const amount =
+      Number.isInteger(n) && n >= 0 && n <= available
+        ? valueAt(prior + n) - valueAt(prior)
+        : null;
+    return { line, prior, available, qty, amount };
+  });
+  const total = rows.some((r) => r.amount === null)
+    ? null
+    : rows.reduce((sum, r) => sum + r.amount, 0);
+  return (
+    <div className="stack sale-lines movement">
+      <h2>{title} items</h2>
+      <ItemTable title={title + " items"}>
+        <thead>
+          <tr>
+            <th scope="col">Medicine</th>
+            <th scope="col">Unit</th>
+            <th scope="col">{title} qty</th>
+            <th scope="col">Available</th>
+            <th scope="col">{ret ? "Delivered" : "Ordered"}</th>
+            <th scope="col">{ret ? "Returned" : "Delivered"}</th>
+            <th scope="col">Price (Ks)</th>
+            <th scope="col">Discount</th>
+            <th scope="col">Amount (Ks)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ line, prior, available, qty, amount }, i) => (
+            <tr key={i} className={line.free ? "gift-row" : undefined}>
+              <td>
+                <strong>{line.name}</strong>
+                {line.free && (
+                  <>
+                    {" "}
+                    <span className="badge">FOC</span>
+                  </>
+                )}
+                {!ret && line.cancelled > 0 && (
+                  <sub>Cancelled {line.cancelled}</sub>
+                )}
+              </td>
+              <td>{line.unit}</td>
+              <td>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max={available}
+                  disabled={!available}
+                  value={qty}
+                  placeholder="0"
+                  aria-label={`${title} quantity for ${line.name} · ${line.unit}${line.free ? " (FOC)" : ""} · ${available} available`}
+                  onChange={(e) =>
+                    edit({
+                      qtys: {
+                        ...order.qtys,
+                        [i]:
+                          e.target.value === ""
+                            ? undefined
+                            : Number(e.target.value),
+                      },
+                    })
+                  }
+                />
+              </td>
+              <td>
+                <b>{available}</b>
+              </td>
+              <td>{ret ? line.delivered : line.qty}</td>
+              <td>{prior}</td>
+              <td>{money(line.price)}</td>
+              <td>{line.discount}%</td>
+              <td>
+                <b>{amount === null ? "—" : money(amount)}</b>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </ItemTable>
+      <h2 className="between">
+        {title} total{" "}
+        <b aria-live="polite">{total === null ? "—" : money(total) + " Ks"}</b>
+      </h2>
+    </div>
+  );
+}
 function Lines({ quote, children, addItem }) {
   const editing = !!addItem;
   const lines = (quote?.lines || []).filter((l) => !editing || l.free);
@@ -1214,55 +1325,48 @@ function Lines({ quote, children, addItem }) {
         <h2>Order items</h2>
         {addItem}
       </div>
-      <div
-        className="sale-scroll"
-        tabIndex={0}
-        role="region"
-        aria-label="Order items"
-      >
-        <table aria-label="Order items">
-          <thead>
-            <tr>
-              <th scope="col">Medicine</th>
-              <th scope="col">Unit</th>
-              <th scope="col">Qty</th>
-              <th scope="col">Price (Ks)</th>
-              <th scope="col">Discount</th>
-              <th scope="col">Amount (Ks)</th>
-              {editing && <th scope="col" aria-label="Remove item" />}
+      <ItemTable title="Order items">
+        {" "}
+        <thead>
+          <tr>
+            <th scope="col">Medicine</th>
+            <th scope="col">Unit</th>
+            <th scope="col">Qty</th>
+            <th scope="col">Price (Ks)</th>
+            <th scope="col">Discount</th>
+            <th scope="col">Amount (Ks)</th>
+            {editing && <th scope="col" aria-label="Remove item" />}
+          </tr>
+        </thead>
+        <tbody>
+          {children}
+          {lines.map((l, i) => (
+            <tr key={i} className={l.free ? "gift-row" : undefined}>
+              <td>
+                <strong>{l.name}</strong>
+                {!!(l.delivered || l.returned || l.cancelled) && (
+                  <sub>
+                    Delivered {l.delivered} · Returned {l.returned} · Cancelled{" "}
+                    {l.cancelled}
+                  </sub>
+                )}
+              </td>
+              <td>{l.unit}</td>
+              <td>{l.qty}</td>
+              <td>{money(l.price)}</td>
+              <td>{l.discount}%</td>
+              <td>
+                {l.free ? (
+                  <span className="badge">FOC</span>
+                ) : (
+                  <b>{money(l.amount)}</b>
+                )}
+              </td>
+              {editing && <td />}
             </tr>
-          </thead>
-          <tbody>
-            {children}
-            {lines.map((l, i) => (
-              <tr key={i} className={l.free ? "gift-row" : undefined}>
-                <td>
-                  <strong>{l.name}</strong>
-                  {!!(l.delivered || l.returned || l.cancelled) && (
-                    <sub>
-                      Delivered {l.delivered} · Returned {l.returned} ·
-                      Cancelled {l.cancelled}
-                    </sub>
-                  )}
-                </td>
-                <td>{l.unit}</td>
-                <td>{l.qty}</td>
-                <td>{money(l.price)}</td>
-                <td>{l.discount}%</td>
-                <td>
-                  {l.free ? (
-                    <span className="badge">FOC</span>
-                  ) : (
-                    <b>{money(l.amount)}</b>
-                  )}
-                </td>
-                {editing && <td />}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <small className="sale-hint">Scroll sideways to see all columns</small>
+          ))}
+        </tbody>
+      </ItemTable>{" "}
       <h2 className="between">
         Order total <b>{quote ? money(quote.total) + " Ks" : "—"}</b>
       </h2>
@@ -2186,27 +2290,7 @@ function RecordPanel(props) {
           <h2>
             {orderId(d)} · {d.name}
           </h2>
-          {d.lines.map((l, i) => {
-            let n = ret
-              ? l.delivered - l.returned
-              : l.qty - l.delivered - l.cancelled;
-            return (
-              <label key={i}>
-                {l.name} · {l.unit} {l.free ? "(FOC)" : ""} · {n} available
-                <input
-                  type="number"
-                  min="0"
-                  max={n}
-                  disabled={!n}
-                  value={d.qtys?.[i] ?? ""}
-                  placeholder="0"
-                  onChange={(e) =>
-                    edit({ qtys: { ...d.qtys, [i]: +e.target.value } })
-                  }
-                />
-              </label>
-            );
-          })}
+          <MovementLines order={d} ret={ret} edit={edit} />
           {ret ? (
             field("Return reason", "reason")
           ) : (
