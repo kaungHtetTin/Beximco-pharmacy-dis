@@ -1165,19 +1165,10 @@ dialog:has(.lookup) {
 .gps-block a.link {
   overflow-wrap: anywhere;
 }
-.gps-overview {
-  padding: 0 18px 14px;
-}
-.gps-overview button {
-  justify-self: start;
-}
 .gps-map {
   height: min(320px, 44dvh);
   min-height: 210px;
   border-radius: 6px;
   isolation: isolate;
   z-index: 0;
-}
-.gps-map .leaflet-popup-content {
-  overflow-wrap: anywhere;
 }

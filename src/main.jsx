@@ -1,9 +1,4 @@
-import {
-  Locations,
-  RepPosition,
-  devicePosition,
-  individualMap,
-} from "./Locations";
+import { Locations, RepPosition, devicePosition } from "./Locations";
 import PasswordField from "./PasswordField";
 import { Avatar, ProfileFields } from "./Profile";
 import SearchSelect from "./SearchSelect";
@@ -588,9 +583,6 @@ function Workspace({
                 </div>
                 <span>{data.length} records</span>
               </div>
-              {!individualMap(page) && (
-                <Locations key={page} rows={data} overview />
-              )}
               <Table
                 {...{ page, detail, go, add, office, me, username }}
                 data={data.slice(pg * 15, pg * 15 + 15)}
@@ -1620,10 +1612,8 @@ function RecordPanel(props) {
               ? "Use device location for " + site.toLowerCase()
               : "Get current location"}
         </button>
-        {needsPosition || k === "Orders" ? (
+        {(needsPosition || k === "Orders") && (
           <RepPosition record={d} kind={k} edit={edit} />
-        ) : (
-          <Locations rows={[{ ...d, kind: k }]} />
         )}
       </>
     );

@@ -85,7 +85,6 @@ export function RepPosition({ record, kind, edit }) {
 function points(rows, preview) {
   return rows.flatMap((r) => {
     const customer = ["Orders", "Visits", "Customers"].includes(r.kind);
-    const info = [r.name, r.owner, r.created].filter(Boolean).join(" · ");
     return [
       [r.gps, customer ? "Customer" : "Clinic", "#1460e8"],
       [
@@ -103,7 +102,7 @@ function points(rows, preview) {
       if (!gps || !/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(gps)) return [];
       const coords = gps.split(",").map(Number);
       if (Math.abs(coords[0]) > 90 || Math.abs(coords[1]) > 180) return [];
-      return [{ gps, label, coords, info, color }];
+      return [{ gps, label, coords, color }];
     });
   });
 }
@@ -112,10 +111,7 @@ function googleMaps(gps) {
     "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(gps)
   );
 }
-export function individualMap(kind) {
-  return ["Orders", "Visits", "Calls"].includes(kind);
-}
-function MapPanel({ pins, openGoogleMaps }) {
+function MapPanel({ pins }) {
   const node = useRef(null);
   const [failed, setFailed] = useState(false);
   const data = JSON.stringify(pins);
@@ -150,25 +146,13 @@ function MapPanel({ pins, openGoogleMaps }) {
         fillOpacity: 1,
         radius: 9,
       }).addTo(map);
-      if (openGoogleMaps) {
-        marker.bindTooltip(
-          group.map((pin) => pin.label).join(" / ") + " · Open in Google Maps",
-        );
-        marker.on("click", () =>
-          window.open(googleMaps(p.gps), "_blank", "noopener,noreferrer"),
-        );
-        continue;
-      }
-      const content = document.createElement("div");
-      for (const pin of group) {
-        const entry = document.createElement("p");
-        entry.textContent = [pin.label, pin.info, pin.gps]
-          .filter(Boolean)
-          .join(" · ");
-        content.append(entry);
-      }
-      marker.bindPopup(content, { maxHeight: 150, maxWidth: 210 });
-      if (grouped.size === 1) marker.openPopup();
+
+      marker.bindTooltip(
+        group.map((pin) => pin.label).join(" / ") + " · Open in Google Maps",
+      );
+      marker.on("click", () =>
+        window.open(googleMaps(p.gps), "_blank", "noopener,noreferrer"),
+      );
     }
     const resize = new ResizeObserver(() => map.invalidateSize());
     resize.observe(node.current);
@@ -176,7 +160,7 @@ function MapPanel({ pins, openGoogleMaps }) {
       resize.disconnect();
       map.remove();
     };
-  }, [data, openGoogleMaps]);
+  }, [data]);
   return (
     <>
       <div className="gps-map" ref={node} aria-label="Location map" />
@@ -188,43 +172,38 @@ function MapPanel({ pins, openGoogleMaps }) {
     </>
   );
 }
-export function Locations({ rows, overview = false, preview = false }) {
+export function Locations({ rows, preview = false }) {
   const [open, setOpen] = useState(false);
   const pins = points(rows, preview);
-  const openGoogleMaps = !overview && individualMap(rows[0]?.kind);
   if (!pins.length) return null;
   return (
-    <div className={"gps-block" + (overview ? " gps-overview" : "")}>
-      {!overview &&
-        pins.map((p) => (
-          <a
-            key={p.label}
-            className="link"
-            style={{ color: p.color }}
-            href={googleMaps(p.gps)}
-            target="_blank"
-            rel="noreferrer"
+    <div className="gps-block">
+      {pins.map((p) => (
+        <a
+          key={p.label}
+          className="link"
+          style={{ color: p.color }}
+          href={googleMaps(p.gps)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {p.label} · {p.gps}
+          <span
+            style={{
+              display: "inline-block",
+              textDecoration: "underline",
+              marginLeft: 8,
+            }}
           >
-            {p.label} · {p.gps}
-            {openGoogleMaps && (
-              <span
-                style={{
-                  display: "inline-block",
-                  textDecoration: "underline",
-                  marginLeft: 8,
-                }}
-              >
-                Open in Google Maps
-              </span>
-            )}
-          </a>
-        ))}
+            Open in Google Maps
+          </span>
+        </a>
+      ))}
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
         <MapPin />
         {open ? "Hide map" : "Map view"}
-        {overview ? " (" + pins.length + ")" : ""}
       </button>
-      {open && <MapPanel pins={pins} openGoogleMaps={openGoogleMaps} />}
+      {open && <MapPanel pins={pins} />}
     </div>
   );
 }
