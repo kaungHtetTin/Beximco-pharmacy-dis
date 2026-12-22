@@ -1,3 +1,5 @@
+import DistributionReport from "./DistributionReport";
+import { reportProducts } from "./distribution";
 import {
   Locations,
   RepPosition,
@@ -70,6 +72,7 @@ const icons = {
   Visits: MapPin,
   Calls: Stethoscope,
   Samples: PackageOpen,
+  DistributionReport: Truck,
   Performance: ChartNoAxesColumn,
   Targets: Target,
   Users: Users,
@@ -83,6 +86,7 @@ const names = {
   Visits: "Visit reports",
   Calls: "Doctor calls",
   Samples: "Sample receipts",
+  DistributionReport: "Distribution report",
   Performance: "Performance",
   Targets: "Monthly KPI",
   Users: "User management",
@@ -258,7 +262,7 @@ function Workspace({
     [read, mark] = state(localStorage["read" + me.code] || "");
   const list = (k) => rows.filter((r) => r.kind === k);
   const groups = dist
-    ? { Distribution: ["Orders", "Products"] }
+    ? { Distribution: ["Orders", "Products"], Reports: ["DistributionReport"] }
     : {
         Workspace: [
           "Overview",
@@ -268,7 +272,7 @@ function Workspace({
           "Doctors",
         ],
         "Field activity": ["Visits", "Calls", "Samples"],
-        Reports: ["Performance", "Targets"],
+        Reports: ["Performance", "Targets", "DistributionReport"],
         ...(office ? { Administration: ["Users"] } : {}),
       };
   function go(k, filters = {}) {
@@ -390,7 +394,9 @@ function Workspace({
   };
   const opts = (k) =>
     users
-      .filter((u) => u.role === k && u.active)
+      .filter(
+        (u) => u.role === k && (u.active || page === "DistributionReport"),
+      )
       .map((u) => [u.code, u.name + " · " + u.code]);
   const context = {
     me,
@@ -572,6 +578,15 @@ function Workspace({
           {error && <p className="error">{error}</p>}
           {page === "Overview" ? (
             <Dashboard {...{ ev, range, stats, period, go, detail, rep }} />
+          ) : page === "DistributionReport" ? (
+            <DistributionReport
+              events={ev}
+              filters={f}
+              username={username}
+              products={list("Products")}
+              query={q}
+              search={search}
+            />
           ) : (
             <div className="card">
               <div className="bar">
@@ -1946,8 +1961,16 @@ function RecordPanel(props) {
             page !== "Products" &&
             field("MPO", "owner", opts("MPO"))}
           {!dist &&
-            ["Products", "Orders", "Overview"].includes(page) &&
+            ["Products", "Orders", "Overview", "DistributionReport"].includes(
+              page,
+            ) &&
             field("Distributor", "dist", opts("Distributor"))}
+          {page === "DistributionReport" &&
+            field(
+              "Medicine",
+              "product",
+              reportProducts(list("Orders"), list("Products")),
+            )}
           {["Orders", "Overview"].includes(page) && (
             <>
               {field("Status", "status", [

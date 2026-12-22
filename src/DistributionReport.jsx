@@ -1,0 +1,154 @@
+import React from "react";
+import { Search } from "lucide-react";
+import { distributionRows } from "./distribution";
+
+const number = (n) => n.toLocaleString("en-US");
+export default function DistributionReport({
+  events,
+  filters,
+  username,
+  products,
+  query,
+  search,
+}) {
+  const productCodes = new Map(products.map((p) => [p.id, p.code]));
+  const rows = distributionRows(events, filters.product).filter((r) =>
+    [r.name, productCodes.get(r.product), r.unit, r.dist, username(r.dist)]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const { from, to, dist, owner, tm } = filters;
+  const range =
+    from && from === to
+      ? from
+      : from && to
+        ? from + " – " + to
+        : from
+          ? "From " + from
+          : to
+            ? "Through " + to
+            : "All dates";
+  const scope = [
+    range,
+    dist && username(dist),
+    tm && "TM · " + username(tm),
+    owner && "MPO · " + username(owner),
+    filters.product &&
+      (rows[0]?.name ||
+        productCodes.get(Number(filters.product)) ||
+        "Medicine #" + filters.product),
+  ]
+    .filter(Boolean)
+    .join("  /  ");
+  return (
+    <div className="card distribution">
+      <div className="bar">
+        <div>
+          <h2>Delivered quantities</h2>
+          <sub>{scope}</sub>
+        </div>
+        <div className="search">
+          <Search />
+          <input
+            aria-label="Search distribution"
+            placeholder="Search medicine or unit"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
+      </div>
+      <p className="distribution-note">
+        Net quantity is delivered minus returned. The date range applies to each
+        delivery and return on its own date.
+      </p>
+      <div
+        className="scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Distribution quantities"
+      >
+        <table aria-label="Distribution report">
+          <thead>
+            <tr>
+              <th rowSpan={2} scope="col">
+                Medicine
+              </th>
+              <th rowSpan={2} scope="col">
+                Unit
+              </th>
+              <th colSpan={3} scope="colgroup" className="sale-head">
+                Sale
+              </th>
+              <th colSpan={3} scope="colgroup" className="foc-head">
+                FOC
+              </th>
+              <th scope="col" rowSpan={2}>
+                Total net
+              </th>
+            </tr>
+            <tr>
+              {["sale", "FOC"].map((label) => (
+                <React.Fragment key={label}>
+                  <th scope="col">Delivered</th>
+                  <th scope="col">Returned</th>
+                  <th scope="col">Net {label}</th>
+                </React.Fragment>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>
+                  <strong>{r.name}</strong>
+                  <sub>
+                    {[productCodes.get(r.product), username(r.dist)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </sub>
+                </td>
+                <td>{r.unit}</td>
+                {[r.sale, r.foc].map((qty, i) => (
+                  <React.Fragment key={i}>
+                    <td>
+                      <span className="compact-label">
+                        {i ? "FOC" : "Sale"} delivered
+                      </span>
+                      {number(qty.delivered)}
+                    </td>
+                    <td>
+                      <span className="compact-label">Returned</span>
+                      {number(qty.returned)}
+                    </td>
+                    <td className={i ? "foc-head" : "sale-head"}>
+                      <span className="compact-label">
+                        Net {i ? "FOC" : "sale"}
+                      </span>
+                      {number(qty.net)}
+                    </td>
+                  </React.Fragment>
+                ))}
+                <td>
+                  <span className="compact-label">Total net</span>
+                  <b>{number(r.sale.net + r.foc.net)}</b>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!rows.length && (
+        <p className="empty">No deliveries or returns match your filters.</p>
+      )}
+      {rows.length > 0 && (
+        <div className="bar">
+          <sub>
+            Medicines: {new Set(rows.map((r) => r.product)).size} · Quantities
+            are grouped by unit and distributor.
+          </sub>
+        </div>
+      )}
+    </div>
+  );
+}

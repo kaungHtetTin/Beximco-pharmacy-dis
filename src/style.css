@@ -1172,3 +1172,90 @@ dialog:has(.lookup) {
   isolation: isolate;
   z-index: 0;
 }
+
+.distribution .bar {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.distribution-note {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 0 18px 16px;
+}
+.distribution :is(th, td) {
+  width: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding: 11px 12px;
+}
+.distribution tr:first-child th:nth-child(-n + 2),
+.distribution td:nth-child(-n + 2) {
+  text-align: left;
+}
+.distribution td:first-child {
+  white-space: normal;
+  min-width: 168px;
+  overflow-wrap: anywhere;
+}
+.distribution th[colspan] {
+  text-align: center;
+}
+.distribution tr {
+  cursor: default;
+}
+.distribution .sale-head {
+  color: #164fb3;
+  background: #eef5ff;
+  font-weight: 600;
+}
+.distribution .foc-head {
+  color: #08765a;
+  background: #effaf6;
+  font-weight: 600;
+}
+.distribution .compact-label {
+  display: none;
+}
+@media (max-width: 760px) {
+  .distribution thead {
+    display: none;
+  }
+  .distribution :is(table, tbody, .compact-label) {
+    display: block;
+  }
+  .distribution tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+    padding: 8px;
+  }
+  .distribution tbody tr td {
+    max-width: none;
+    min-width: 0;
+    padding: 8px 5px;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .distribution tbody tr td:first-child {
+    grid-column: span 2;
+    text-align: left;
+    border: 0;
+  }
+  .distribution tbody tr td:nth-child(2) {
+    text-align: right;
+    border: 0;
+    font-weight: 600;
+  }
+  .distribution .compact-label {
+    font-size: 11px;
+    margin-bottom: 3px;
+  }
+  .distribution tbody tr td:last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--muted);
+  }
+}
