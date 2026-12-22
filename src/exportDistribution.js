@@ -1,10 +1,10 @@
+import { formatQuantity } from "./distribution";
 import writeExcelFile from "write-excel-file/universal";
 
 const columns = [
   ["Medicine", 34],
   ["Product code", 18],
   ["Distributor", 28],
-  ["Unit", 14],
   ["Sale delivered", 18],
   ["Sale returned", 18],
   ["Net sale", 14],
@@ -52,22 +52,19 @@ export async function exportDistribution({
       fontWeight: "bold",
       color: "#FFFFFF",
       backgroundColor:
-        i >= 7 && i < 10 ? "#08765A" : i >= 4 && i < 7 ? "#165DCC" : "#334B6A",
+        i >= 6 && i < 9 ? "#08765A" : i >= 3 && i < 6 ? "#165DCC" : "#334B6A",
     })),
     ...rows.map((r, index) => {
       const shade = index % 2 ? "#F4F7FC" : "#FFFFFF";
       return [
-        ...[
-          r.name,
-          productCodes.get(r.product) ?? "",
-          username(r.dist),
-          r.unit,
-        ].map((value) => ({
-          value: String(value),
-          type: String,
-          wrap: true,
-          backgroundColor: shade,
-        })),
+        ...[r.name, productCodes.get(r.product) ?? "", username(r.dist)].map(
+          (value) => ({
+            value: String(value),
+            type: String,
+            wrap: true,
+            backgroundColor: shade,
+          }),
+        ),
         ...[
           r.sale.delivered,
           r.sale.returned,
@@ -77,9 +74,10 @@ export async function exportDistribution({
           r.foc.net,
           r.sale.net + r.foc.net,
         ].map((value, i) => ({
-          value,
-          type: Number,
-          format: "#,##0;[Red](#,##0);0",
+          value: formatQuantity(value, r.units),
+          type: String,
+          wrap: true,
+          align: "right",
           backgroundColor:
             i === 2
               ? "#EAF2FF"
@@ -95,7 +93,7 @@ export async function exportDistribution({
   ];
   const blob = await writeExcelFile(data, {
     sheet: "Distribution",
-    columns: columns.map(([, width]) => ({ width })),
+    columns: columns.map(([, width], i) => ({ width: i >= 3 ? 30 : width })),
     stickyRowsCount: 3,
     showGridLines: false,
     orientation: "landscape",

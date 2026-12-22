@@ -151,10 +151,20 @@ function scope($u)
         "demo" => getenv("DEMO") === "1",
         "rows" => [],
     ];
+    $unitSets = $teamProducts = [];
     foreach ($rows as $r) {
         $x = unpackRow($r);
         if ($role === "TM" && $x["kind"] === "Products") {
+            $unitSets[$x["id"]] = array_map(
+                fn($u) => ["unit" => $u["unit"], "factor" => $u["factor"]],
+                $x["units"],
+            );
             continue;
+        }
+        if ($role === "TM" && $x["kind"] === "Orders") {
+            foreach ($x["lines"] as $line) {
+                $teamProducts[$line["product"]] = true;
+            }
         }
         if ($role === "Distributor") {
             unset(
@@ -176,6 +186,9 @@ function scope($u)
             }
         }
         $result["rows"][] = $x;
+    }
+    if ($role === "TM") {
+        $result["reportUnits"] = array_intersect_key($unitSets, $teamProducts);
     }
     return $result;
 }

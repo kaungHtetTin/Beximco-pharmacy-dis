@@ -242,6 +242,7 @@ function Workspace({
   users,
   rows,
   monthly,
+  reportUnits,
   demo,
   refresh,
   login,
@@ -584,6 +585,7 @@ function Workspace({
               filters={f}
               username={username}
               products={list("Products")}
+              reportUnits={reportUnits}
               query={q}
               search={search}
             />

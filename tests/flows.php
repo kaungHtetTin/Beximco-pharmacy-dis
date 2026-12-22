@@ -337,7 +337,10 @@ try {
     foreach (scope(account("Y-112"))["rows"] as $r) {
         check($r["owner"] !== "Y-111");
     }
-    check(in_array($order, array_column(scope($tm)["rows"], "id")));
+    $team = scope($tm);
+    check(in_array($order, array_column($team["rows"], "id")));
+    check(!in_array("Products", array_column($team["rows"], "kind")));
+    check(array_keys($team["reportUnits"][$id][0]) === ["unit", "factor"]);
     echo "Pricing, FOC, permissions, credit, snapshots, delivery, returns, visits, samples passed.\n";
 } finally {
     $db->rollBack();

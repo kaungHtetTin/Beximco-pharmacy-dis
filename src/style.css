@@ -1188,12 +1188,15 @@ dialog:has(.lookup) {
   font-variant-numeric: tabular-nums;
   padding: 11px 12px;
 }
-.distribution tr:first-child th:nth-child(-n + 2),
-.distribution td:nth-child(-n + 2) {
+.distribution tr:first-child th:first-child,
+.distribution td:first-child {
   text-align: left;
 }
-.distribution td:first-child {
+.distribution td {
   white-space: normal;
+  min-width: 110px;
+}
+.distribution td:first-child {
   min-width: 168px;
   overflow-wrap: anywhere;
 }
@@ -1238,14 +1241,9 @@ dialog:has(.lookup) {
     overflow-wrap: anywhere;
   }
   .distribution tbody tr td:first-child {
-    grid-column: span 2;
+    grid-column: 1 / -1;
     text-align: left;
     border: 0;
-  }
-  .distribution tbody tr td:nth-child(2) {
-    text-align: right;
-    border: 0;
-    font-weight: 600;
   }
   .distribution .compact-label {
     font-size: 11px;

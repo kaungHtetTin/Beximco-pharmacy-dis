@@ -1,13 +1,13 @@
 import React from "react";
 import { Download, Search } from "lucide-react";
-import { distributionRows } from "./distribution";
+import { distributionRows, formatQuantity } from "./distribution";
 
-const number = (n) => n.toLocaleString("en-US");
 export default function DistributionReport({
   events,
   filters,
   username,
   products,
+  reportUnits,
   query,
   search,
 }) {
@@ -33,8 +33,16 @@ export default function DistributionReport({
     }
   }
   const productCodes = new Map(products.map((p) => [p.id, p.code]));
-  const rows = distributionRows(events, filters.product).filter((r) =>
-    [r.name, productCodes.get(r.product), r.unit, r.dist, username(r.dist)]
+  const unitSets =
+    reportUnits ?? Object.fromEntries(products.map((p) => [p.id, p.units]));
+  const rows = distributionRows(events, filters.product, unitSets).filter((r) =>
+    [
+      r.name,
+      productCodes.get(r.product),
+      ...r.units.map((u) => u.unit),
+      r.dist,
+      username(r.dist),
+    ]
       .join(" ")
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
@@ -109,9 +117,6 @@ export default function DistributionReport({
               <th rowSpan={2} scope="col">
                 Medicine
               </th>
-              <th rowSpan={2} scope="col">
-                Unit
-              </th>
               <th colSpan={3} scope="colgroup" className="sale-head">
                 Sale
               </th>
@@ -143,30 +148,30 @@ export default function DistributionReport({
                       .join(" · ")}
                   </sub>
                 </td>
-                <td>{r.unit}</td>
+
                 {[r.sale, r.foc].map((qty, i) => (
                   <React.Fragment key={i}>
                     <td>
                       <span className="compact-label">
                         {i ? "FOC" : "Sale"} delivered
                       </span>
-                      {number(qty.delivered)}
+                      {formatQuantity(qty.delivered, r.units)}
                     </td>
                     <td>
                       <span className="compact-label">Returned</span>
-                      {number(qty.returned)}
+                      {formatQuantity(qty.returned, r.units)}
                     </td>
                     <td className={i ? "foc-head" : "sale-head"}>
                       <span className="compact-label">
                         Net {i ? "FOC" : "sale"}
                       </span>
-                      {number(qty.net)}
+                      {formatQuantity(qty.net, r.units)}
                     </td>
                   </React.Fragment>
                 ))}
                 <td>
                   <span className="compact-label">Total net</span>
-                  <b>{number(r.sale.net + r.foc.net)}</b>
+                  <b>{formatQuantity(r.sale.net + r.foc.net, r.units)}</b>
                 </td>
               </tr>
             ))}
@@ -180,7 +185,7 @@ export default function DistributionReport({
         <div className="bar">
           <sub>
             Medicines: {new Set(rows.map((r) => r.product)).size} · Quantities
-            are grouped by unit and distributor.
+            are grouped by medicine and distributor, largest unit first.
           </sub>
         </div>
       )}
