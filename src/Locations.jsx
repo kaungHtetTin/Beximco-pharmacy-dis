@@ -24,7 +24,7 @@ export function devicePosition() {
     );
   });
 }
-export function RepPosition({ record, kind, edit }) {
+export function RepPosition({ record, kind, edit, role }) {
   const [preview, setPreview] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState("");
@@ -43,10 +43,12 @@ export function RepPosition({ record, kind, edit }) {
     <>
       {!record.id && (
         <div className="box stack">
-          <strong>MPO device location</strong>
+          <strong>{role} device location</strong>
           <sub>
-            Required at submission. Only you, your TM and the office can see
-            this position.
+            Required at submission.{" "}
+            {role === "TM"
+              ? "Only you and the office can see this position."
+              : "Only you, your TM and the office can see this position."}
           </sub>
           <button type="button" disabled={waiting} onClick={locate}>
             <Navigation />
@@ -73,6 +75,7 @@ export function RepPosition({ record, kind, edit }) {
         rows={[
           {
             ...record,
+            ownerRole: role,
             kind,
             saleGps: record.id ? record.saleGps : preview,
           },
@@ -84,17 +87,18 @@ export function RepPosition({ record, kind, edit }) {
 }
 function points(rows, preview) {
   return rows.flatMap((r) => {
+    const role = r.ownerRole || "MPO";
     const customer = ["Orders", "Visits", "Customers"].includes(r.kind);
     return [
       [r.gps, customer ? "Customer" : "Clinic", "#1460e8"],
       [
         r.saleGps,
         preview
-          ? "MPO preview"
+          ? role + " preview"
           : r.kind === "Calls"
-            ? "MPO at doctor call"
+            ? role + " at doctor call"
             : r.kind === "Visits" && !r.orderId
-              ? "MPO at visit"
+              ? role + " at visit"
               : "MPO at order",
         "#08765a",
       ],
@@ -198,7 +202,8 @@ export function Locations({ rows, preview = false }) {
       {distance && (
         <div className="between box" aria-live="polite">
           <span>
-            {preview ? "Preview · " : ""}MPO to{" "}
+            {preview ? "Preview · " : ""}
+            {rows[0].ownerRole || "MPO"} to{" "}
             {rows[0].kind === "Calls" ? "clinic" : "customer"}
             <sub>Straight-line distance</sub>
           </span>

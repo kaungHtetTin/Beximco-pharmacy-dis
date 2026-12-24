@@ -141,7 +141,9 @@ function scope($u)
                 $c,
             );
             $rows = query(
-                "SELECT * FROM records WHERE kind='Products' OR owner IN (SELECT code FROM accounts WHERE $team) ORDER BY id DESC",
+                "SELECT * FROM records WHERE kind='Products' OR owner IN (SELECT code FROM accounts WHERE $team)
+                 OR (owner=? AND kind IN ('Customers','Doctors','Visits','Calls')) ORDER BY id DESC",
+                $c,
                 $c,
             );
     }

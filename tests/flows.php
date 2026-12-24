@@ -337,6 +337,30 @@ try {
     foreach (scope(account("Y-112"))["rows"] as $r) {
         check($r["owner"] !== "Y-111");
     }
+    $ownShop = handle($tm, "Customers", $original);
+    $ownDoctor = handle($tm, "Doctors", $profile);
+    $tmReports = [
+        handle($tm, "Visits", $changes),
+        handle($tm, "Calls", $call),
+        handle($tm, "Visits", ["customerId" => $ownShop] + $changes),
+        handle($tm, "Calls", ["doctor" => $ownDoctor] + $call),
+    ];
+    foreach ([$tm, $hq, $dis, $rep] as $viewer) {
+        $visible = array_column(scope($viewer)["rows"], null, "id");
+        foreach ($tmReports as $rid) {
+            if (in_array($viewer["role"], ["Office", "TM"])) {
+                check($visible[$rid]["owner"] === $tm["code"]);
+                check($visible[$rid]["saleGps"] === $position);
+            } else {
+                check(!isset($visible[$rid]));
+            }
+        }
+    }
+    denied(fn() => handle($tm, "Visits", $site));
+    denied(fn() => handle($tm, "Calls", ["saleGps" => ""] + $call));
+    denied(fn() => handle($tm, "quote", $d));
+    denied(fn() => handle($tm, "cancel", ["id" => $order]));
+    denied(fn() => handle($rep, "Visits", ["customerId" => $ownShop] + $changes));
     $team = scope($tm);
     check(in_array($order, array_column($team["rows"], "id")));
     $catalog = array_column($team["rows"], null, "id");

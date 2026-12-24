@@ -133,6 +133,18 @@ function updateProfile($code, $d)
     );
     return $code;
 }
+function canUseFieldProfile($user, $profile)
+{
+    if ($profile["owner"] === $user["code"]) {
+        return true;
+    }
+    return $user["role"] === "TM" && query(
+        "SELECT 1 FROM accounts WHERE code=? AND role='MPO' AND tm=?",
+        $profile["owner"],
+        $user["code"],
+    )->fetchColumn();
+}
+
 function handle($u, $action, $d)
 {
     $c = $u["code"];
@@ -231,7 +243,11 @@ function handle($u, $action, $d)
         );
         return save("Orders", $o["owner"], movement($o, $d, $action), $c, $o);
     }
-    check($role === "MPO", "Access denied");
+    check(
+        $role === "MPO" ||
+            ($role === "TM" && in_array($action, ["Customers", "Doctors", "Visits", "Calls"], true)),
+        "Access denied",
+    );
     if (in_array($action, ["Customers", "Doctors"])) {
         $p = [
             "name" => requiredText($d["name"]),
@@ -265,7 +281,7 @@ function handle($u, $action, $d)
     }
     if ($action === "Calls") {
         $doc = record($d["doctor"], "Doctors");
-        check($doc["owner"] === $c);
+        check(canUseFieldProfile($u, $doc), "Doctor unavailable");
         $promoted = [];
         foreach ($d["promoted"] as $pid) {
             $promoted[] = product($pid)["name"];
@@ -325,7 +341,7 @@ function handle($u, $action, $d)
     }
     check(in_array($action, ["Visits", "Orders"]));
     $shop = record($d["customerId"], "Customers");
-    check($shop["owner"] === $c);
+    check(canUseFieldProfile($u, $shop), "Customer unavailable");
     $p = [
         "customerId" => $shop["id"],
         "name" => $shop["name"],

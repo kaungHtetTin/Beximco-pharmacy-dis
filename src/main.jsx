@@ -81,6 +81,7 @@ const icons = {
   Targets: Target,
   Users: Users,
 };
+const fieldPages = ["Customers", "Doctors", "Visits", "Calls"];
 const names = {
   Overview: "Overview",
   Orders: "Sales orders",
@@ -320,7 +321,9 @@ function Workspace({
     (!f.dist || r.dist === f.dist) &&
     (!f.status || r.status === f.status) &&
     (!f.payment || r.payment === f.payment) &&
-    (!f.tm || users.find((u) => u.code === r.owner)?.tm === f.tm) &&
+    (!f.tm ||
+      r.owner === f.tm ||
+      users.find((u) => u.code === r.owner)?.tm === f.tm) &&
     (!f.product ||
       r.id == f.product ||
       r.lines?.some((x) => x.product == f.product));
@@ -412,8 +415,10 @@ function Workspace({
   const create = office
     ? ["Products", "Users", "Targets"]
     : rep
-      ? ["Customers", "Doctors", "Visits", "Calls", "Samples", "Orders"]
-      : [];
+      ? [...fieldPages, "Samples", "Orders"]
+      : tm
+        ? fieldPages
+        : [];
   const action = page === "Overview" && rep ? "Orders" : page;
   const label = {
     Orders: "New order",
@@ -762,13 +767,21 @@ function Table({
       "Returns",
       "Net sales",
     ],
-    Visits: ["Customer", "MPO", "Visit time", "Order", "Notes"],
-    Calls: ["Doctor", "Clinic", "MPO", "Promoted", "Samples", "Visit time"],
+    Visits: ["Customer", "Recorded by", "Visit time", "Order", "Notes"],
+    Calls: [
+      "Doctor",
+      "Clinic",
+      "Recorded by",
+      "Promoted",
+      "Samples",
+      "Visit time",
+    ],
     Samples: ["Received", "MPO", "From", "Samples"],
-    Customers: ["Customer", "Type", "Phone", "Address", "MPO"],
-    Doctors: ["Doctor", "Speciality", "Clinic", "MPO"],
+    Customers: ["Customer", "Type", "Phone", "Address", "Recorded by"],
+    Doctors: ["Doctor", "Speciality", "Clinic", "Recorded by"],
   }[page];
-  if (showDistance) columns.push("MPO distance");
+  if (showDistance)
+    columns.push(page === "Orders" ? "MPO distance" : "Distance");
   return (
     <div className="scroll">
       <table>
@@ -1135,7 +1148,8 @@ function Dashboard({ ev, range, period, go, detail, stats, rep }) {
     </div>
   );
 }
-function Detail({ d: r, go, add, rep, office, dist, list }) {
+function Detail({ d: r, go, add, rep, office, dist, list, users }) {
+  const ownerRole = users.find((u) => u.code === r.owner)?.role || "MPO";
   const order = r.kind === "Orders",
     product = r.kind === "Products",
     es = r.events || [];
@@ -1151,7 +1165,9 @@ function Detail({ d: r, go, add, rep, office, dist, list }) {
         Name: r.name,
         Code: r.code,
         Distributor: r.dist,
-        MPO: !product && r.owner,
+        [fieldPages.includes(r.kind) ? "Recorded by" : "MPO"]:
+          !product &&
+          (fieldPages.includes(r.kind) ? ownerRole + " · " + r.owner : r.owner),
         Representative: r.rep,
         TM: r.tm,
         Date: r.date || r.created,
@@ -1185,7 +1201,7 @@ function Detail({ d: r, go, add, rep, office, dist, list }) {
           </div>
         ) : null,
       )}
-      <Locations rows={[r]} />
+      <Locations rows={[{ ...r, ownerRole }]} />
       {r.units?.map((u) => (
         <div className="box" key={u.unit}>
           {u.unit} · {u.factor} base units · {money(u.price)} Ks · {u.discount}%
@@ -1700,7 +1716,7 @@ function RecordPanel(props) {
               : "Get current location"}
         </button>
         {(needsPosition || k === "Orders") && (
-          <RepPosition record={d} kind={k} edit={edit} />
+          <RepPosition role={me.role} record={d} kind={k} edit={edit} />
         )}
       </>
     );
@@ -2026,7 +2042,18 @@ function RecordPanel(props) {
             field("Territory manager", "tm", opts("TM"))}
           {(office || tm) &&
             page !== "Products" &&
-            field("MPO", "owner", opts("MPO"))}
+            (fieldPages.includes(page)
+              ? field(
+                  "Recorded by",
+                  "owner",
+                  ["TM", "MPO"].flatMap((role) =>
+                    opts(role).map(([code, name]) => [
+                      code,
+                      role + " · " + name,
+                    ]),
+                  ),
+                )
+              : field("MPO", "owner", opts("MPO")))}
           {!dist &&
             ["Products", "Orders", "Overview", "DistributionReport"].includes(
               page,
@@ -2312,7 +2339,7 @@ function RecordPanel(props) {
       body = (
         <>
           <sub>
-            MPO {me.code} · TM {me.tm}
+            {tm ? "TM " + me.code : "MPO " + me.code + " · TM " + me.tm}
           </sub>
           {k === "Orders" &&
             field(
