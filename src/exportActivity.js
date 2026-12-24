@@ -13,6 +13,7 @@ export function activityWorkbook({
   const visits = page === "Visits";
   const title = {
     Orders: "Sales orders",
+    Samples: "Sample receipts",
     Visits: "Visit reports",
     Calls: "Doctor calls",
     Customers: "Customers",
@@ -33,6 +34,41 @@ export function activityWorkbook({
     .filter(Boolean)
     .join("   •   ");
   const name = title + " " + dates + ".xlsx";
+  if (page === "Samples") {
+    if (role === "Distributor") throw new Error("Sample receipt access denied");
+    const common = [
+      ["Receipt ID", 16, (r) => r.id],
+      ["Received date", 19, (r) => r.date],
+      ["MPO code", 16, (r) => r.owner],
+      ["MPO name", 26, (r) => username(r.owner)],
+      ["Received from", 30, (r) => r.source],
+    ];
+    const receipts = [
+      ...common,
+      [
+        "Samples received",
+        48,
+        (r) =>
+          r.items.map((i) => i.name + " × " + i.qty + " " + i.unit).join("\n"),
+      ],
+      ["Remark", 38, (r) => r.note],
+      ["Recorded at", 23, (r) => r.created],
+    ];
+    const items = [
+      ...common,
+      ["Medicine", 34, (r) => r.item.name],
+      ["Qty", 14, (r) => r.item.qty, Number],
+      ["Unit", 16, (r) => r.item.unit],
+    ];
+    const lines = rows.flatMap((r) => r.items.map((item) => ({ ...r, item })));
+    return {
+      name,
+      file: writeExcelFile([
+        reportSheet(title, scope, receipts, rows),
+        reportSheet("Sample items", scope, items, lines),
+      ]),
+    };
+  }
   if (page === "Customers" || page === "Doctors") {
     if (role === "Distributor") throw new Error("Directory access denied");
     const fields =

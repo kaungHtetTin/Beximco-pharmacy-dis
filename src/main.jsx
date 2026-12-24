@@ -423,7 +423,8 @@ function Workspace({
       .includes(q.toLowerCase()),
   );
   const canExportList =
-    page === "Orders" || (!dist && fieldPages.includes(page));
+    page === "Orders" ||
+    (!dist && (page === "Samples" || fieldPages.includes(page)));
   const add = (k, d = {}) => open({ kind: k, d }),
     detail = (r) => open({ kind: "Detail", d: r });
   function showProfileSettings() {

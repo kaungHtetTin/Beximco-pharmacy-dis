@@ -145,3 +145,58 @@ test("Distributors cannot export directories", () => {
       /access denied/,
     );
 });
+
+test("Sample exports preserve receipt dates, remarks and numeric quantities across units", async () => {
+  const { file, name } = activityWorkbook({
+    page: "Samples",
+    role: "Office",
+    filters: { from: "2026-12-01", owner: "Y-111" },
+    query: "Med A",
+    username: () => "Min Min",
+    rows: [
+      {
+        id: 33,
+        owner: "Y-111",
+        date: "2026-12-10",
+        created: "2026-12-20 12:00:00",
+        source: "HQ",
+        note: "=remark",
+        items: [
+          { name: "Med A", qty: 3, unit: "Box" },
+          { name: "Med B", qty: 7, unit: "Tablet" },
+        ],
+      },
+    ],
+  });
+  assert.match(name, /Sample receipts 2026-12-01/);
+  const files = unzipSync(new Uint8Array(await file.toArrayBuffer()));
+  const strings = strFromU8(files["xl/sharedStrings.xml"]);
+  for (const text of [
+    "Min Min",
+    "Y-111",
+    "2026-12-10",
+    "=remark",
+    "Med A × 3 Box",
+    "Med B × 7 Tablet",
+    "Search: Med A",
+  ])
+    assert.ok(strings.includes(text));
+  const receipts = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  assert.equal(receipts.match(/<row /g).length, 4);
+  assert.doesNotMatch(receipts, /<f[ >]/);
+  const lines = strFromU8(files["xl/worksheets/sheet2.xml"]);
+  assert.match(lines, /<c r="G4"[^>]*><v>3<\/v>/);
+  assert.match(lines, /<c r="G5"[^>]*><v>7<\/v>/);
+});
+test("Distributors cannot export sample receipts", () => {
+  assert.throws(
+    () =>
+      activityWorkbook({
+        page: "Samples",
+        role: "Distributor",
+        rows: [],
+        filters: {},
+      }),
+    /access denied/,
+  );
+});
