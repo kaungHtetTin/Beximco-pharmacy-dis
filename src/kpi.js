@@ -78,3 +78,20 @@ export function kpiTree(users, rows, filters = {}, query = "") {
     return [{ ...region, ...summarizeKpi(members), children }];
   });
 }
+
+// Keep the signed-in manager as the root, including TMs without an RSM.
+export function visibleKpiTree(viewer, users, rows, filters, query) {
+  const tree = kpiTree(users, rows, filters, query);
+  switch (viewer.role) {
+    case "Office":
+      return tree;
+    case "RSM":
+      return tree.filter((region) => region.code === viewer.code);
+    case "TM":
+      return tree.flatMap((region) =>
+        region.children.filter((team) => team.code === viewer.code),
+      );
+    default:
+      return [];
+  }
+}

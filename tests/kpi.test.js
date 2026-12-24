@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   kpiTree,
+  visibleKpiTree,
   monthlyKpis,
   regionKpi,
   teamKpi,
@@ -137,4 +138,31 @@ test("KPI branches keep full totals and unique MPO paths including unassigned st
     2,
   );
   assert.equal(kpiTree(staff, rows, { rsm: "R", tm: "Z" }).length, 0);
+});
+
+test("Managers start at their own branch and searches cannot show other teams", () => {
+  const region = { code: "R", role: "RSM" };
+  const staff = [
+    ...users,
+    region,
+    { code: "Z", role: "TM", rsm: "R" },
+    { code: "Other", role: "RSM" },
+  ];
+  const rows = monthlyKpis(staff, goals, totals, month);
+  const view = (viewer, query = "") =>
+    visibleKpiTree(viewer, staff, rows, {}, query);
+  assert.deepEqual(
+    view(region).map((n) => n.code),
+    ["R"],
+  );
+  assert.equal(view(region)[0].count, 1);
+  assert.equal(view(region)[0].children[0].code, "Z");
+  assert.deepEqual(
+    view(manager).map((n) => n.code),
+    ["T"],
+  );
+  assert.equal(view(manager)[0].count, 2);
+  assert.deepEqual(view(region, "B"), []);
+  assert.deepEqual(view(manager, "C"), []);
+  assert.deepEqual(view(users[1]), []);
 });

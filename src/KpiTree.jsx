@@ -1,12 +1,12 @@
 import React, { useState } from "react";
-import { ChevronRight, Pencil } from "lucide-react";
+import { ChevronRight, Pencil, ClipboardList } from "lucide-react";
 import SearchInput from "./SearchInput";
-import { kpiTree } from "./kpi";
+import { visibleKpiTree } from "./kpi";
 
 const amount = (value) => value.toLocaleString("en-US");
 
-function Branch({ node, expanded, edit }) {
-  const [open, setOpen] = useState(expanded);
+function Branch({ node, expanded, onMpo, office, root = false }) {
+  const [open, setOpen] = useState(expanded ?? root);
   const { name, role, code, target, net, rate, children, count, unset } = node;
   const leaf = role === "MPO";
   const empty = !leaf && !children.length;
@@ -18,12 +18,22 @@ function Branch({ node, expanded, edit }) {
         className="kpi-line"
         aria-expanded={leaf || empty ? undefined : open}
         disabled={empty}
-        onClick={() => (leaf ? edit(node) : setOpen(!open))}
-        title={leaf ? "Set monthly target" : undefined}
+        onClick={() => (leaf ? onMpo(node) : setOpen(!open))}
+        title={
+          leaf
+            ? office
+              ? "Set monthly target"
+              : "View monthly orders"
+            : undefined
+        }
       >
         <span className="kpi-person">
           {leaf ? (
-            <Pencil />
+            office ? (
+              <Pencil />
+            ) : (
+              <ClipboardList />
+            )
           ) : (
             <ChevronRight
               className={empty ? "invisible" : open ? "rotate-90" : ""}
@@ -71,15 +81,25 @@ function Branch({ node, expanded, edit }) {
             key={child.code}
             node={child}
             expanded={expanded}
-            edit={edit}
+            office={office}
+            onMpo={onMpo}
           />
         ))}
     </div>
   );
 }
 
-export default function KpiTree({ users, rows, filters, query, search, edit }) {
-  const tree = kpiTree(users, rows, filters, query);
+export default function KpiTree({
+  viewer,
+  users,
+  rows,
+  filters,
+  query,
+  search,
+  onMpo,
+}) {
+  const office = viewer.role === "Office";
+  const tree = visibleKpiTree(viewer, users, rows, filters, query);
   const [all, setAll] = useState(null);
   const filterKey = JSON.stringify([
     filters.rsm,
@@ -88,12 +108,14 @@ export default function KpiTree({ users, rows, filters, query, search, edit }) {
     query,
   ]);
   const auto = !!(query.trim() || filters.rsm || filters.tm || filters.owner);
-  const expanded = all?.filterKey === filterKey ? all.value : auto;
+  const expanded = all?.filterKey === filterKey ? all.value : auto || undefined;
   return (
     <section className="card kpi-tree">
       <div className="bar">
         <SearchInput
-          placeholder="Search RSM, TM or MPO"
+          placeholder={
+            viewer.role === "TM" ? "Search TM or MPO" : "Search RSM, TM or MPO"
+          }
           value={query}
           onChange={search}
         />
@@ -121,7 +143,14 @@ export default function KpiTree({ users, rows, filters, query, search, edit }) {
       </div>
       <div key={filterKey + "-" + all?.seq}>
         {tree.map((node) => (
-          <Branch node={node} key={node.code} expanded={expanded} edit={edit} />
+          <Branch
+            root={!office}
+            node={node}
+            key={node.code}
+            expanded={expanded}
+            office={office}
+            onMpo={onMpo}
+          />
         ))}
         {!tree.length && <p className="empty">No records to show</p>}
       </div>

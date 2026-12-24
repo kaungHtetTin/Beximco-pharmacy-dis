@@ -357,19 +357,6 @@ function Workspace({
   );
   const kpiMonth = f.month || month;
   const kpiRows = monthlyKpis(reps, list("Targets"), monthly, kpiMonth);
-  const regions = rsm ? [me] : [];
-  const managers = tm
-    ? [me]
-    : rsm && page === "Targets"
-      ? users.filter(
-          (u) =>
-            u.role === "TM" &&
-            inRegion(u) &&
-            (!f.tm || u.code === f.tm) &&
-            (!f.owner ||
-              reps.some((r) => r.code === f.owner && r.tm === u.code)),
-        )
-      : [];
   const stats = kpiRows
     .filter(
       (r) =>
@@ -682,37 +669,30 @@ function Workspace({
               open={page === "Overview" ? () => go("Targets") : null}
             />
           )}
-          {["Overview", "Targets"].includes(page) &&
-            regions.map((manager) => (
-              <KpiSummary
-                key={manager.code}
-                summary={regionKpi(kpiRows, manager, users)}
-                month={kpiMonth}
-                open={page === "Overview" ? () => go("Targets") : null}
-              />
-            ))}
-          {["Overview", "Targets"].includes(page) &&
-            managers.map((manager) => {
-              const team = teamKpi(kpiRows, manager);
-              return team.count || tm ? (
-                <KpiSummary
-                  key={manager.code}
-                  summary={team}
-                  month={kpiMonth}
-                  open={page === "Overview" ? () => go("Targets") : null}
-                />
-              ) : null;
-            })}
+          {page === "Overview" && (tm || rsm) && (
+            <KpiSummary
+              summary={
+                tm ? teamKpi(kpiRows, me) : regionKpi(kpiRows, me, users)
+              }
+              month={kpiMonth}
+              open={() => go("Targets")}
+            />
+          )}
           {page === "Overview" ? (
             <Dashboard {...{ ev, range, stats, period, go, detail, rep }} />
-          ) : office && page === "Targets" ? (
+          ) : (office || rsm || tm) && page === "Targets" ? (
             <KpiTree
+              viewer={me}
               users={users}
               rows={kpiRows}
               filters={f}
               query={q}
               search={search}
-              edit={(r) => add("Targets", { ...r, owner: r.code })}
+              onMpo={
+                office
+                  ? (r) => add("Targets", { ...r, owner: r.code })
+                  : (r) => go("Orders", monthlyOrders(r))
+              }
             />
           ) : page === "DistributionReport" ? (
             <DistributionReport
@@ -781,6 +761,14 @@ function Workspace({
 }
 function Status({ r }) {
   return <span className={"badge b" + group(r)}>{r.status}</span>;
+}
+function monthlyOrders(row) {
+  const [year, month] = row.month.split("-").map(Number);
+  return {
+    owner: row.code,
+    from: row.month + "-01",
+    to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10),
+  };
 }
 function Table({
   data,
@@ -948,22 +936,8 @@ function Table({
             }
             if (showDistance) values.push(mpoDistance(r));
             function click() {
-              if (page === "Targets" && office)
-                add("Targets", { ...r, owner: r.code });
-              else if (["Targets", "Performance"].includes(page))
-                go("Orders", {
-                  owner: r.code,
-                  ...(page === "Targets"
-                    ? {
-                        from: r.month + "-01",
-                        to: new Date(
-                          Date.UTC(+r.month.slice(0, 4), +r.month.slice(5), 0),
-                        )
-                          .toISOString()
-                          .slice(0, 10),
-                      }
-                    : {}),
-                });
+              if (page === "Targets") go("Orders", monthlyOrders(r));
+              else if (page === "Performance") go("Orders", { owner: r.code });
               else if (page === "Users")
                 r.code === me.code
                   ? add("Profile", { name: me.name, phone: me.phone || "" })
