@@ -138,10 +138,11 @@ function canUseFieldProfile($user, $profile)
     if ($profile["owner"] === $user["code"]) {
         return true;
     }
-    return $user["role"] === "TM" && query(
-        "SELECT 1 FROM accounts WHERE code=? AND role='MPO' AND tm=?",
+    $scope = staffScope($user["role"]);
+    return in_array($user["role"], ["TM", "RSM"], true) && query(
+        "SELECT 1 FROM accounts WHERE code=? AND ($scope)",
         $profile["owner"],
-        $user["code"],
+        ...staffParams($user),
     )->fetchColumn();
 }
 
@@ -178,7 +179,7 @@ function handle($u, $action, $d)
             check(
                 in_array(
                     $d["role"],
-                    ["TM", "MPO", "Distributor", "Office"],
+                    ["RSM", "TM", "MPO", "Distributor", "Office"],
                     true,
                 ),
             );
@@ -188,10 +189,20 @@ function handle($u, $action, $d)
                 "Password requires 10 characters",
             );
             $tm = $d["role"] === "MPO" ? account($d["tm"], "TM")["code"] : null;
+            $rsm = null;
+            if ($d["role"] === "TM") {
+                $parent = $d["rsm"] ?? ($existing["rsm"] ?? "");
+                if ($parent !== "") {
+                    $rsm = $parent === ($existing["rsm"] ?? null)
+                        ? $parent
+                        : account($parent, "RSM")["code"];
+                }
+            }
             $args = [
                 requiredText($d["name"]),
                 $d["role"],
                 $tm,
+                $rsm,
                 (int) !empty($d["active"]),
                 $pass
                     ? password_hash($pass, PASSWORD_DEFAULT)
@@ -200,8 +211,8 @@ function handle($u, $action, $d)
             ];
             query(
                 $existing
-                    ? "UPDATE accounts SET name=?,role=?,tm=?,active=?,hash=? WHERE code=?"
-                    : "INSERT INTO accounts(name,role,tm,active,hash,code) VALUES(?,?,?,?,?,?)",
+                    ? "UPDATE accounts SET name=?,role=?,tm=?,rsm=?,active=?,hash=? WHERE code=?"
+                    : "INSERT INTO accounts(name,role,tm,rsm,active,hash,code) VALUES(?,?,?,?,?,?,?)",
                 ...$args,
             );
             return $code;
@@ -245,7 +256,7 @@ function handle($u, $action, $d)
     }
     check(
         $role === "MPO" ||
-            ($role === "TM" && in_array($action, ["Customers", "Doctors", "Visits", "Calls"], true)),
+            (in_array($role, ["TM", "RSM"], true) && in_array($action, ["Customers", "Doctors", "Visits", "Calls"], true)),
         "Access denied",
     );
     if (in_array($action, ["Customers", "Doctors"])) {

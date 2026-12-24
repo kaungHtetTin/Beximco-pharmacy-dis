@@ -48,7 +48,7 @@ function validDate($x, $fmt = "Y-m-d")
 function account($code, $role = null)
 {
     $a = query(
-        "SELECT code,name,role,tm,active FROM accounts WHERE code=?",
+        "SELECT code,name,role,tm,rsm,active FROM accounts WHERE code=?",
         $code,
     )->fetch();
     check(
@@ -116,11 +116,28 @@ function save(
     );
     return (int) $db->lastInsertId();
 }
+// The subquery uses the current reporting lines, including for historical reports.
+function staffScope($role)
+{
+    return match ($role) {
+        "RSM" => "(role='TM' AND rsm=?) OR (role='MPO' AND tm IN
+            (SELECT code FROM accounts WHERE role='TM' AND rsm=?))",
+        "TM" => "role='MPO' AND tm=?",
+        "MPO" => "code=?",
+        default => throw new DomainException("Access denied"),
+    };
+}
+
+function staffParams($user)
+{
+    return $user["role"] === "RSM" ? [$user["code"], $user["code"]] : [$user["code"]];
+}
+
 function scope($u)
 {
     $c = $u["code"];
     $role = $u["role"];
-    $fields = "code,name,role,tm,active";
+    $fields = "code,name,role,tm,rsm,active";
     switch ($role) {
         case "Office":
             $users = query("SELECT $fields FROM accounts");
@@ -134,17 +151,19 @@ function scope($u)
             );
             break;
         default:
-            $team = $role === "TM" ? "tm=?" : "code=?";
+            $team = staffScope($role);
+            $params = staffParams($u);
             $users = query(
-                "SELECT $fields FROM accounts WHERE $team OR code=? OR role='Distributor'",
+                "SELECT $fields FROM accounts WHERE code=? OR role='Distributor' OR ($team)",
                 $c,
-                $c,
+                ...$params,
             );
             $rows = query(
-                "SELECT * FROM records WHERE kind='Products' OR owner IN (SELECT code FROM accounts WHERE $team)
-                 OR (owner=? AND kind IN ('Customers','Doctors','Visits','Calls')) ORDER BY id DESC",
+                "SELECT * FROM records WHERE kind='Products'
+                 OR (owner=? AND kind IN ('Customers','Doctors','Visits','Calls'))
+                 OR owner IN (SELECT code FROM accounts WHERE $team) ORDER BY id DESC",
                 $c,
-                $c,
+                ...$params,
             );
     }
     $result = [

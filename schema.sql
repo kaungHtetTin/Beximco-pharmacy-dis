@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS accounts(
- code varchar(32) PRIMARY KEY, name varchar(120) NOT NULL, role enum('Office','TM','MPO','Distributor') NOT NULL,
- tm varchar(32), active boolean NOT NULL DEFAULT true, hash varchar(255) NOT NULL, FOREIGN KEY(tm) REFERENCES accounts(code)
+ code varchar(32) PRIMARY KEY, name varchar(120) NOT NULL, role enum('Office','TM','MPO','Distributor','RSM') NOT NULL,
+ rsm varchar(32), tm varchar(32), active boolean NOT NULL DEFAULT true, hash varchar(255) NOT NULL, FOREIGN KEY(rsm) REFERENCES accounts(code), FOREIGN KEY(tm) REFERENCES accounts(code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS records(
  id int AUTO_INCREMENT PRIMARY KEY, kind varchar(24) NOT NULL, owner varchar(32) NOT NULL, dist varchar(32), created datetime NOT NULL,

@@ -367,6 +367,41 @@ try {
     check($catalog[$id]["units"] === record($id, "Products")["units"]);
     check($catalog[$wrong]["kind"] === "Products");
     denied(fn() => handle($tm, "Products", $catalog[$id]));
+    $newAccount = fn($role, $prefix, $parent = []) => handle($hq, "Users", $parent + [
+        "role" => $role, "code" => $prefix . $code, "name" => $prefix,
+        "password" => bin2hex(random_bytes(12)), "active" => true,
+    ]);
+    $region = account($newAccount("RSM", "region"));
+    $outside = account($newAccount("RSM", "outside"));
+    $setParent = fn($parent) => handle($hq, "Users", ["editing"=>true, "rsm"=>$parent] + $tm);
+    denied(fn() => $setParent($rep["code"]));
+    $setParent($region["code"]);
+    $tm2 = $newAccount("TM", "second", ["rsm"=>$region["code"]]);
+    $rep2 = account($newAccount("MPO", "other", ["tm"=>$tm2]));
+    $shop2 = handle($rep2, "Customers", $original);
+    $regionVisit = handle($region, "Visits", ["customerId"=>$shop2] + $changes);
+    $regionCall = handle($region, "Calls", ["doctor"=>$ownDoctor] + $call);
+    $view = scope($region);
+    $ids = array_column($view["rows"], "id");
+    foreach ([$order, $regionVisit, $regionCall, $shop2, $visit, ...$tmReports] as $rid) {
+        check(in_array($rid, $ids));
+    }
+    check(isset($view["monthly"][$rep["code"]]));
+    foreach ([$outside, $tm, $rep, $dis] as $other) {
+        $otherIds = array_column(scope($other)["rows"], "id");
+        check(!in_array($regionVisit, $otherIds) && !in_array($regionCall, $otherIds));
+    }
+    denied(fn() => handle($outside, "Calls", $call));
+    denied(fn() => handle($outside, "Visits", $changes));
+    foreach (["Orders","quote","deliver","return","cancel","Samples","Users","Targets","Products"] as $action) {
+        denied(fn() => handle($region, $action, $d));
+    }
+    $setParent($outside["code"]);
+    check(!in_array($order, array_column(scope($region)["rows"], "id")));
+    check(in_array($order, array_column(scope($outside)["rows"], "id")));
+    check(!isset(scope($region)["monthly"][$rep["code"]]));
+    denied(fn() => handle($region, "Visits", $changes));
+    echo "RSM access and reassignment passed.\n";
     echo "Pricing, FOC, permissions, credit, snapshots, delivery, returns, visits, samples passed.\n";
 } finally {
     $db->rollBack();

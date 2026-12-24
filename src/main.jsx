@@ -1,4 +1,4 @@
-import { monthlyKpis, teamKpi, summarizeKpi } from "./kpi";
+import { monthlyKpis, regionKpi, teamKpi, summarizeKpi } from "./kpi";
 import Branding, { applyIcons, useIcons } from "./Branding";
 import SearchInput from "./SearchInput";
 import DistributionReport from "./DistributionReport";
@@ -288,6 +288,7 @@ function Workspace({
   const office = me.role === "Office",
     rep = me.role === "MPO",
     dist = me.role === "Distributor",
+    rsm = me.role === "RSM",
     tm = me.role === "TM";
   const [page, setPage] = state(dist ? "Orders" : "Overview"),
     [nav, toggle] = state(false),
@@ -317,7 +318,15 @@ function Workspace({
   }
   const reps = users.filter((u) => u.role === "MPO"),
     username = (c) => users.find((u) => u.code === c)?.name || c;
+  const regionOf = new Map(
+    users.filter((u) => u.role === "TM").map((u) => [u.code, u.rsm]),
+  );
+  const inRegion = (u) =>
+    !f.rsm ||
+    (u &&
+      (u.code === f.rsm || u.rsm === f.rsm || regionOf.get(u.tm) === f.rsm));
   const matches = (r) =>
+    (!f.rsm || inRegion(users.find((u) => u.code === r.owner))) &&
     (!f.owner || r.owner === f.owner) &&
     (!f.dist || r.dist === f.dist) &&
     (!f.status || r.status === f.status) &&
@@ -347,19 +356,39 @@ function Workspace({
   );
   const kpiMonth = f.month || month;
   const kpiRows = monthlyKpis(reps, list("Targets"), monthly, kpiMonth);
-  const managers = tm
+  const regions = rsm
     ? [me]
     : office && page === "Targets"
       ? users.filter(
           (u) =>
+            u.role === "RSM" &&
+            (!f.rsm || f.rsm === u.code) &&
+            (!f.tm || regionOf.get(f.tm) === u.code) &&
+            (!f.owner ||
+              reps.some(
+                (r) => r.code === f.owner && regionOf.get(r.tm) === u.code,
+              )),
+        )
+      : [];
+  const managers = tm
+    ? [me]
+    : (office || rsm) && page === "Targets"
+      ? users.filter(
+          (u) =>
             u.role === "TM" &&
+            inRegion(u) &&
             (!f.tm || u.code === f.tm) &&
             (!f.owner ||
               reps.some((r) => r.code === f.owner && r.tm === u.code)),
         )
       : [];
   const stats = kpiRows
-    .filter((r) => (!f.owner || r.code === f.owner) && (!f.tm || r.tm === f.tm))
+    .filter(
+      (r) =>
+        inRegion(r) &&
+        (!f.owner || r.code === f.owner) &&
+        (!f.tm || r.tm === f.tm),
+    )
     .map((u) => {
       let by = (r) => r.owner === u.code,
         os = range.filter(by).filter((r) => r.status !== "Cancelled"),
@@ -423,7 +452,7 @@ function Workspace({
     ? ["Products", "Users", "Targets"]
     : rep
       ? [...fieldPages, "Samples", "Orders"]
-      : tm
+      : tm || rsm
         ? fieldPages
         : [];
   const action = page === "Overview" && rep ? "Orders" : page;
@@ -452,6 +481,7 @@ function Workspace({
     rep,
     dist,
     tm,
+    rsm,
     opts,
     username,
     add,
@@ -660,6 +690,15 @@ function Workspace({
             />
           )}
           {["Overview", "Targets"].includes(page) &&
+            regions.map((manager) => (
+              <KpiSummary
+                key={manager.code}
+                summary={regionKpi(kpiRows, manager, users)}
+                month={kpiMonth}
+                open={page === "Overview" ? () => go("Targets") : null}
+              />
+            ))}
+          {["Overview", "Targets"].includes(page) &&
             managers.map((manager) => {
               const team = teamKpi(kpiRows, manager);
               return team.count || tm ? (
@@ -773,7 +812,7 @@ function Table({
       "FOC tiers",
       "Status",
     ],
-    Users: ["Code", "Name", "Role", "TM", "Status"],
+    Users: ["Code", "Name", "Role", "Reports to", "Status"],
     Targets: [
       "MPO",
       "Target (Ks)",
@@ -851,7 +890,7 @@ function Table({
                 ];
                 break;
               case "Users":
-                values = [r.code, r.name, r.role, r.tm, active];
+                values = [r.code, r.name, r.role, r.rsm || r.tm, active];
                 break;
               case "Targets":
                 values = [
@@ -953,13 +992,14 @@ function Table({
 }
 function KpiSummary({ summary, month, open }) {
   const { manager, count, unset, target, net, rate } = summary;
-  const scope = manager ? "Team" : "Company";
+  const scope =
+    manager?.role === "RSM" ? "Regional" : manager ? "Team" : "Company";
   return (
     <section className="card team-kpi">
       <div className="between">
         <div>
           <h2>
-            {manager ? "Team KPI · " + manager.name : "Company monthly KPI"}
+            {manager ? scope + " KPI · " + manager.name : "Company monthly KPI"}
           </h2>
           <sub>
             {month} · All {count} {count === 1 ? "MPO" : "MPOs"}
@@ -1581,6 +1621,7 @@ function RecordPanel(props) {
     rep,
     dist,
     tm,
+    rsm,
     open,
     list,
     filter,
@@ -1682,6 +1723,7 @@ function RecordPanel(props) {
         "doctor",
         "dist",
         "tm",
+        "rsm",
         "owner",
         "speciality",
       ].includes(key) ||
@@ -2120,14 +2162,17 @@ function RecordPanel(props) {
               )}
           {office &&
             page !== "Products" &&
+            field("Regional sales manager", "rsm", opts("RSM"))}
+          {(office || rsm) &&
+            page !== "Products" &&
             field("Territory manager", "tm", opts("TM"))}
-          {(office || tm) &&
+          {(office || tm || rsm) &&
             page !== "Products" &&
             (fieldPages.includes(page)
               ? field(
                   "Recorded by",
                   "owner",
-                  ["TM", "MPO"].flatMap((role) =>
+                  ["RSM", "TM", "MPO"].flatMap((role) =>
                     opts(role).map(([code, name]) => [
                       code,
                       role + " · " + name,
@@ -2161,7 +2206,7 @@ function RecordPanel(props) {
                 "Credit",
                 "Consignment",
               ])}
-              {!tm && field("Medicine", "product", options(products))}
+              {!tm && !rsm && field("Medicine", "product", options(products))}
             </>
           )}
           {dist &&
@@ -2188,7 +2233,13 @@ function RecordPanel(props) {
           {field(
             "Role",
             "role",
-            ["Office", "TM", "MPO", "Distributor"],
+            [
+              "Office",
+              ["RSM", "RSM · Regional sales manager"],
+              "TM",
+              "MPO",
+              "Distributor",
+            ],
             null,
             true,
             d,
@@ -2196,6 +2247,8 @@ function RecordPanel(props) {
             null,
             d.editing,
           )}
+          {d.role === "TM" &&
+            field("Regional sales manager", "rsm", opts("RSM"), null, false)}
           {d.role === "MPO" && field("Territory manager", "tm", opts("TM"))}
           <PasswordField
             label={
@@ -2420,7 +2473,9 @@ function RecordPanel(props) {
       body = (
         <>
           <sub>
-            {tm ? "TM " + me.code : "MPO " + me.code + " · TM " + me.tm}
+            {tm || rsm
+              ? me.role + " " + me.code
+              : "MPO " + me.code + " · TM " + me.tm}
           </sub>
           {k === "Orders" &&
             field(

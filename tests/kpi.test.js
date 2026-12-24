@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { monthlyKpis, teamKpi, summarizeKpi } from "../src/kpi.js";
+import { monthlyKpis, regionKpi, teamKpi, summarizeKpi } from "../src/kpi.js";
 
 const manager = { code: "T", role: "TM" };
 const users = [
@@ -76,4 +76,30 @@ test("Company progress uses only the selected month's targets and net amounts", 
     summarizeKpi(monthlyKpis(users, targets, sales, month)).net,
     880,
   );
+});
+
+test("Regional KPI totals each MPO once across assigned teams only", () => {
+  const regional = { role: "RSM", code: "R" };
+  const staff = [
+    ...users,
+    { code: "Z", role: "TM", rsm: "R" },
+    { code: "D", role: "MPO", tm: "Outside" },
+  ];
+  const rows = monthlyKpis(
+    staff,
+    [...goals, { owner: "D", month, target: 9000 }],
+    { ...totals, D: { [month]: 5000 } },
+    month,
+  );
+  assert.equal(regionKpi(rows, regional, staff).net, 800);
+  const both = staff.map((u) => (u.code === "T" ? { ...u, rsm: "R" } : u));
+  assert.deepEqual(regionKpi(rows, regional, both), {
+    manager: regional,
+    count: 3,
+    unset: 0,
+    target: 1300,
+    net: 880,
+    rate: 67.6,
+  });
+  assert.equal(regionKpi(rows, { code: "other" }, both).rate, null);
 });

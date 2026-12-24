@@ -53,7 +53,7 @@ export default function DistributionReport({
       .includes(query.trim().toLowerCase()),
   );
   const totalAmount = rows.reduce((sum, row) => sum + row.netAmount, 0);
-  const { from, to, dist, owner, tm } = filters;
+  const { from, to, dist, owner, tm, rsm } = filters;
   const range =
     from && from === to
       ? from
@@ -67,6 +67,7 @@ export default function DistributionReport({
   const scope = [
     range,
     dist && username(dist),
+    rsm && "RSM · " + username(rsm),
     tm && "TM · " + username(tm),
     owner && "MPO · " + username(owner),
     filters.product &&

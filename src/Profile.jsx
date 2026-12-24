@@ -154,6 +154,7 @@ export function ProfileFields({ passwordOnly, me, d, edit, busy, wait, err }) {
         <strong>{me.role === "Office" ? "Company Office" : me.role}</strong> ·{" "}
         {me.code}
         {me.tm && " · TM " + me.tm}
+        {me.rsm && " · RSM " + me.rsm}
       </div>
       <label>
         Display name

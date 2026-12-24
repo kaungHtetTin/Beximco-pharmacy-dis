@@ -46,9 +46,11 @@ export function RepPosition({ record, kind, edit, role }) {
           <strong>{role} device location</strong>
           <sub>
             Required at submission.{" "}
-            {role === "TM"
+            {role === "RSM"
               ? "Only you and the office can see this position."
-              : "Only you, your TM and the office can see this position."}
+              : role === "TM"
+                ? "Only you, your RSM and the office can see this position."
+                : "Only you, your TM, your RSM and the office can see this position."}
           </sub>
           <button type="button" disabled={waiting} onClick={locate}>
             <Navigation />

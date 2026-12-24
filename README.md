@@ -1,6 +1,6 @@
 # Beximco Pharma · Medicine distribution
 
-First runnable build for Company Office, TM, MPO and Distributor accounts. React and Tailwind run as a Vite-built PWA. The small PHP MVC application uses a front controller in public/api.php, authorization and command handlers in app/Controller.php, MySQL persistence in app/Model.php, sales logic in app/Sales.php and React views in src/main.jsx. No PHP framework dependency.
+First runnable build for Company Office, RSM, TM, MPO and Distributor accounts. React and Tailwind run as a Vite-built PWA. The small PHP MVC application uses a front controller in public/api.php, authorization and command handlers in app/Controller.php, MySQL persistence in app/Model.php, sales logic in app/Sales.php and React views in src/main.jsx. No PHP framework dependency.
 
 ## Try the demo
 
@@ -52,3 +52,9 @@ Only the contents of public/ belong inside public_html. Keep app/, setup.php, an
 Every signed-in user can open My profile from the header avatar or the sidebar name. Change your display name, optional phone number and profile photo, then save. JPG, PNG and WebP files up to 5 MB are center-cropped to a square and converted to a 256px JPEG in the browser. The server stores the photo in MySQL and returns it only to its owner. Only the name appears in other users' authorized lists. Changing a password requires the current password and ends other sessions on their next request. Account code, role, active status and TM assignment are outside self-service controls.
 
 For an existing installation, run the account_profiles CREATE TABLE statement from schema.sql before deploying the updated PHP files. Existing sessions from older versions must sign in again.
+
+## Regional sales managers
+
+Existing installations without the accounts.rsm column must run migrations/001_rsm.sql once before deploying this version. New installations use schema.sql. Existing TMs start unassigned.
+
+In User management, Office creates an RSM, then edits each TM to select the Regional sales manager. Clear that selection to unassign a team. MPOs stay assigned to their TM. Access to history and monthly performance follows current assignments. RSMs can record visits and doctor calls, use profiles within their region and view team data. They cannot create orders or set targets. Regional KPI uses all assigned MPOs' monthly targets and net sales once each.

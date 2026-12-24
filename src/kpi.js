@@ -34,3 +34,12 @@ export function summarizeKpi(members) {
     rate: achievement(net, target),
   };
 }
+
+export function regionKpi(reps, manager, users) {
+  const teams = new Set(
+    users
+      .filter((u) => u.role === "TM" && u.rsm === manager.code)
+      .map((u) => u.code),
+  );
+  return { manager, ...summarizeKpi(reps.filter((u) => teams.has(u.tm))) };
+}
