@@ -8,20 +8,77 @@ export function activityWorkbook({
   username,
   orderId,
   distance,
+  role,
 }) {
   const visits = page === "Visits";
-  const title = visits ? "Visit reports" : "Doctor calls";
+  const title =
+    page === "Orders"
+      ? "Sales orders"
+      : visits
+        ? "Visit reports"
+        : "Doctor calls";
   const dates = (filters.from || "Start") + " to " + (filters.to || "Latest");
   const scope = [
     dates,
     filters.rsm,
     filters.tm,
     filters.owner,
+    filters.dist,
+    filters.status,
+    filters.payment,
     query && "Search: " + query,
     rows.length + " records",
   ]
     .filter(Boolean)
     .join("   •   ");
+  const name = title + " " + dates + ".xlsx";
+  if (page === "Orders") {
+    const orders = [
+      ["Order ID", 16, orderId],
+      ["Customer", 32, (r) => r.name],
+      ["MPO", 16, (r) => r.owner],
+      ["Distributor", 18, (r) => r.dist],
+      ["Amount (Ks)", 18, (r) => r.total, Number],
+      ["Status", 24, (r) => r.status],
+      ["Order date", 23, (r) => r.created],
+      ...(["Office", "RSM", "TM", "MPO"].includes(role)
+        ? [["MPO distance", 18, distance]]
+        : []),
+      ["Representative", 25, (r) => r.rep || username(r.owner)],
+      ["TM", 16, (r) => r.tm],
+      ["Phone", 20, (r) => r.phone],
+      ["Address", 38, (r) => r.address],
+      ["Doctor", 26, (r) => r.doctorName],
+      ["Delivery time", 23, (r) => r.delivery?.replace("T", " ")],
+      ["Payment", 18, (r) => r.payment],
+      ["Payment status", 19, (r) => r.paid],
+      ["Due date", 16, (r) => r.due],
+      ["Notes", 36, (r) => r.note],
+    ];
+    const items = [
+      ["Order ID", 16, (r) => r.ref],
+      ["Medicine", 34, (r) => r.name],
+      ["Type", 13, (r) => (r.free ? "FOC" : "Sale")],
+      ["Unit", 14, (r) => r.unit],
+      ["Qty", 12, (r) => r.qty, Number],
+      ["Price (Ks)", 18, (r) => r.price, Number],
+      ["Discount (%)", 16, (r) => r.discount ?? 0, Number],
+      ["Amount (Ks)", 18, (r) => r.amount, Number],
+      ["Delivered qty", 17, (r) => r.delivered ?? 0, Number],
+      ["Returned qty", 17, (r) => r.returned ?? 0, Number],
+      ["Cancelled qty", 17, (r) => r.cancelled ?? 0, Number],
+    ];
+    const lines = rows.flatMap((r) =>
+      r.lines.map((line) => ({ ...line, ref: orderId(r) })),
+    );
+    return {
+      name,
+      file: writeExcelFile([
+        reportSheet(title, scope, orders, rows),
+        reportSheet("Order items", scope, items, lines),
+      ]),
+    };
+  }
   const columns = [
     ["Recorded at", 23, (r) => r.created],
     ["Recorded by", 24, (r) => username(r.owner)],
@@ -57,6 +114,13 @@ export function activityWorkbook({
     ["Device GPS", 28, (r) => r.saleGps],
     ["Distance", 16, distance],
   ];
+  return {
+    name,
+    file: writeExcelFile([reportSheet(title, scope, columns, rows)]),
+  };
+}
+
+function reportSheet(title, scope, columns, rows) {
   const banner = (value, backgroundColor, color) => [
     {
       value,
@@ -79,9 +143,14 @@ export function activityWorkbook({
       color: "#FFFFFF",
     })),
     ...rows.map((row, i) =>
-      columns.map(([, , get]) => ({
-        value: String(get(row) ?? ""),
-        type: String,
+      columns.map(([, , get, type = String]) => ({
+        value: type === Number ? Number(get(row) ?? 0) : String(get(row) ?? ""),
+        type,
+        ...(type === Number
+          ? {
+              format: Number.isInteger(Number(get(row))) ? "#,##0" : "#,##0.00",
+            }
+          : {}),
         wrap: true,
         alignVertical: "top",
         backgroundColor: i % 2 ? "#F2F7FF" : "#FFFFFF",
@@ -89,14 +158,12 @@ export function activityWorkbook({
     ),
   ];
   return {
-    name: title + " " + dates + ".xlsx",
-    file: writeExcelFile(data, {
-      sheet: title,
-      columns: columns.map(([, width]) => ({ width })),
-      stickyRowsCount: 3,
-      showGridLines: false,
-      orientation: "landscape",
-    }),
+    data,
+    sheet: title,
+    columns: columns.map(([, width]) => ({ width })),
+    stickyRowsCount: 3,
+    showGridLines: false,
+    orientation: "landscape",
   };
 }
 

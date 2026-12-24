@@ -422,6 +422,7 @@ function Workspace({
       .toLowerCase()
       .includes(q.toLowerCase()),
   );
+  const canExportList = ["Orders", "Visits", "Calls"].includes(page);
   const add = (k, d = {}) => open({ kind: k, d }),
     detail = (r) => open({ kind: "Detail", d: r });
   function showProfileSettings() {
@@ -720,13 +721,7 @@ function Workspace({
             />
           ) : (
             <div className="card">
-              <div
-                className={
-                  page === "Visits" || page === "Calls"
-                    ? "bar activity-tools"
-                    : "bar"
-                }
-              >
+              <div className={canExportList ? "bar activity-tools" : "bar"}>
                 <SearchInput
                   placeholder={"Search " + names[page].toLowerCase()}
                   value={q}
@@ -736,11 +731,12 @@ function Workspace({
                   }}
                 />
                 <span>{data.length} records</span>
-                {(page === "Visits" || page === "Calls") && (
+                {canExportList && (
                   <ActivityExport
                     key={page}
                     page={page}
                     rows={data}
+                    role={me.role}
                     filters={f}
                     query={q}
                     username={username}
