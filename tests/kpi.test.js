@@ -59,3 +59,21 @@ test("Office combines all MPOs once across teams, including unassigned sales and
   });
   assert.equal(summarizeKpi([]).rate, null);
 });
+
+test("Company progress uses only the selected month's targets and net amounts", () => {
+  const other = "2027-01";
+  const targets = [...goals, { owner: "A", month: other, target: 500 }];
+  const sales = { ...totals, A: { [month]: 100, [other]: 125 } };
+  const selected = summarizeKpi(monthlyKpis(users, targets, sales, other));
+  assert.deepEqual(selected, {
+    count: 3,
+    unset: 2,
+    target: 500,
+    net: 125,
+    rate: 25,
+  });
+  assert.equal(
+    summarizeKpi(monthlyKpis(users, targets, sales, month)).net,
+    880,
+  );
+});

@@ -652,11 +652,11 @@ function Workspace({
             </div>
           </div>
           {error && <p className="error">{error}</p>}
-          {office && page === "Overview" && (
+          {office && ["Overview", "Targets"].includes(page) && (
             <KpiSummary
               summary={summarizeKpi(kpiRows)}
               month={kpiMonth}
-              open={() => go("Targets")}
+              open={page === "Overview" ? () => go("Targets") : null}
             />
           )}
           {["Overview", "Targets"].includes(page) &&
