@@ -1,3 +1,4 @@
+import KpiTree from "./KpiTree";
 import { monthlyKpis, regionKpi, teamKpi, summarizeKpi } from "./kpi";
 import Branding, { applyIcons, useIcons } from "./Branding";
 import SearchInput from "./SearchInput";
@@ -356,23 +357,10 @@ function Workspace({
   );
   const kpiMonth = f.month || month;
   const kpiRows = monthlyKpis(reps, list("Targets"), monthly, kpiMonth);
-  const regions = rsm
-    ? [me]
-    : office && page === "Targets"
-      ? users.filter(
-          (u) =>
-            u.role === "RSM" &&
-            (!f.rsm || f.rsm === u.code) &&
-            (!f.tm || regionOf.get(f.tm) === u.code) &&
-            (!f.owner ||
-              reps.some(
-                (r) => r.code === f.owner && regionOf.get(r.tm) === u.code,
-              )),
-        )
-      : [];
+  const regions = rsm ? [me] : [];
   const managers = tm
     ? [me]
-    : (office || rsm) && page === "Targets"
+    : rsm && page === "Targets"
       ? users.filter(
           (u) =>
             u.role === "TM" &&
@@ -674,7 +662,12 @@ function Workspace({
                 </div>
               )}
               {create.includes(action) && (
-                <button className="primary" onClick={() => add(action)}>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    add(action, action === "Targets" ? { month: kpiMonth } : {})
+                  }
+                >
                   <Plus />
                   {label[action]}
                 </button>
@@ -712,6 +705,15 @@ function Workspace({
             })}
           {page === "Overview" ? (
             <Dashboard {...{ ev, range, stats, period, go, detail, rep }} />
+          ) : office && page === "Targets" ? (
+            <KpiTree
+              users={users}
+              rows={kpiRows}
+              filters={f}
+              query={q}
+              search={search}
+              edit={(r) => add("Targets", { ...r, owner: r.code })}
+            />
           ) : page === "DistributionReport" ? (
             <DistributionReport
               events={events(orders)}

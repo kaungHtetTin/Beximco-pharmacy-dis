@@ -1419,3 +1419,111 @@ dialog:has(.lookup) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.kpi-tree .bar {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.kpi-tree .kpi-line {
+  display: grid;
+  grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(0, 1fr)) 90px;
+  gap: 12px;
+  width: 100%;
+  padding: 15px 18px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  text-align: right;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  opacity: 1;
+}
+.kpi-line > :first-child {
+  text-align: left;
+}
+.kpi-tree .kpi-head {
+  background: var(--panel, #f7f9fd);
+  color: var(--muted);
+  font-size: 12px;
+}
+.kpi-person {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.level-RSM > button {
+  background: var(--tint, #eef5ff);
+}
+.level-TM > button .kpi-person {
+  padding-left: 22px;
+}
+.level-MPO > button .kpi-person {
+  padding-left: 44px;
+}
+.kpi-tree button.kpi-line:hover:not(:disabled) {
+  background: var(--hover, #e3edff);
+}
+.kpi-line small {
+  display: none;
+}
+.kpi-rate progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--blue);
+}
+.kpi-status {
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 1100px) {
+  .kpi-tree .kpi-head {
+    display: none;
+  }
+  .kpi-tree .kpi-line {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    text-align: left;
+    padding: 14px;
+    gap: 10px;
+  }
+  .kpi-person {
+    grid-column: 1 / -2;
+  }
+  .kpi-status {
+    grid-column: -2 / -1;
+    grid-row: 1;
+    text-align: right;
+  }
+  .kpi-line small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+}
+@media (max-width: 600px) {
+  .kpi-tree .search {
+    width: 100%;
+  }
+  .kpi-tree .kpi-line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kpi-tree .kpi-person {
+    grid-column: 1/-1;
+    padding-right: 74px;
+  }
+  .kpi-tree .kpi-status {
+    grid-column: 1/-1;
+    justify-self: end;
+  }
+  .kpi-tree .kpi-person {
+    grid-row: 1;
+  }
+  .level-TM > button .kpi-person {
+    padding-left: 10px;
+  }
+  .level-MPO > button .kpi-person {
+    padding-left: 20px;
+  }
+}

@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { monthlyKpis, regionKpi, teamKpi, summarizeKpi } from "../src/kpi.js";
+import {
+  kpiTree,
+  monthlyKpis,
+  regionKpi,
+  teamKpi,
+  summarizeKpi,
+} from "../src/kpi.js";
 
 const manager = { code: "T", role: "TM" };
 const users = [
@@ -102,4 +108,33 @@ test("Regional KPI totals each MPO once across assigned teams only", () => {
     rate: 67.6,
   });
   assert.equal(regionKpi(rows, { code: "other" }, both).rate, null);
+});
+
+test("KPI branches keep full totals and unique MPO paths including unassigned staff", () => {
+  const staff = [
+    ...users.map((u) =>
+      u.role === "TM" ? { ...u, rsm: "R", name: "North" } : u,
+    ),
+    { role: "RSM", code: "R", name: "Regional" },
+    { role: "TM", code: "Z", name: "South" },
+    { role: "MPO", code: "D" },
+  ];
+  const rows = monthlyKpis(staff, goals, totals, month);
+  const all = kpiTree(staff, rows);
+  assert.deepEqual(
+    all
+      .flatMap((r) => r.children.flatMap((t) => t.children.map((u) => u.code)))
+      .sort(),
+    ["A", "B", "C", "D"],
+  );
+  const filtered = kpiTree(staff, rows, { owner: "A" });
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].target, 400);
+  assert.equal(filtered[0].children[0].children.length, 1);
+  assert.equal(kpiTree(staff, rows, { tm: "Z" })[0].name, "Unassigned RSM");
+  assert.equal(
+    kpiTree(staff, rows, {}, "north")[0].children[0].children.length,
+    2,
+  );
+  assert.equal(kpiTree(staff, rows, { rsm: "R", tm: "Z" }).length, 0);
 });

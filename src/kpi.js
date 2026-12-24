@@ -43,3 +43,38 @@ export function regionKpi(reps, manager, users) {
   );
   return { manager, ...summarizeKpi(reps.filter((u) => teams.has(u.tm))) };
 }
+
+// Narrow visible branches only. A manager's totals always cover their full team.
+export function kpiTree(users, rows, filters = {}, query = "") {
+  const regions = users.filter((u) => u.role === "RSM");
+  const teams = users.filter((u) => u.role === "TM");
+  const ids = new Set(regions.map((u) => u.code));
+  const teamIds = new Set(teams.map((u) => u.code));
+  const missing = (role) => ({ role, code: null, name: "Unassigned " + role });
+  if (rows.some((r) => !teamIds.has(r.tm))) teams.push(missing("TM"));
+  if (teams.some((t) => !ids.has(t.rsm))) regions.push(missing("RSM"));
+  const term = query.trim().toLowerCase();
+  const match = (u) => [u.code, u.name].join(" ").toLowerCase().includes(term);
+  return regions.flatMap((region) => {
+    if (filters.rsm && filters.rsm !== region.code) return [];
+    const members = [];
+    const children = teams.flatMap((team) => {
+      if ((ids.has(team.rsm) ? team.rsm : null) !== region.code) return [];
+      const reps = rows.filter((r) =>
+        team.code ? r.tm === team.code : !teamIds.has(r.tm),
+      );
+      members.push(...reps);
+      if (filters.tm && filters.tm !== team.code) return [];
+      const found = match(region) || match(team);
+      const visible = reps.filter(
+        (r) =>
+          (!filters.owner || r.code === filters.owner) && (found || match(r)),
+      );
+      if (!visible.length && (filters.owner || !found)) return [];
+      return [{ ...team, ...summarizeKpi(reps), children: visible }];
+    });
+    if (!children.length && (filters.tm || filters.owner || !match(region)))
+      return [];
+    return [{ ...region, ...summarizeKpi(members), children }];
+  });
+}
