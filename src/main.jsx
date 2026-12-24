@@ -357,12 +357,16 @@ function Workspace({
   );
   const kpiMonth = f.month || month;
   const kpiRows = monthlyKpis(reps, list("Targets"), monthly, kpiMonth);
-  const stats = kpiRows
+  const performance = page === "Performance" && (office || tm || rsm);
+  const people = performance
+    ? [...kpiRows, ...users.filter((u) => u.role === "TM" || u.role === "RSM")]
+    : kpiRows;
+  const stats = people
     .filter(
       (r) =>
         inRegion(r) &&
         (!f.owner || r.code === f.owner) &&
-        (!f.tm || r.tm === f.tm),
+        (!f.tm || r.tm === f.tm || r.code === f.tm),
     )
     .map((u) => {
       let by = (r) => r.owner === u.code,
@@ -680,18 +684,27 @@ function Workspace({
           )}
           {page === "Overview" ? (
             <Dashboard {...{ ev, range, stats, period, go, detail, rep }} />
-          ) : (office || rsm || tm) && page === "Targets" ? (
+          ) : performance || ((office || rsm || tm) && page === "Targets") ? (
             <KpiTree
               viewer={me}
               users={users}
-              rows={kpiRows}
+              key={page}
+              performance={performance}
+              rows={performance ? stats : kpiRows}
               filters={f}
               query={q}
               search={search}
               onMpo={
-                office
-                  ? (r) => add("Targets", { ...r, owner: r.code })
-                  : (r) => go("Orders", monthlyOrders(r))
+                performance
+                  ? (r) =>
+                      go("Orders", {
+                        owner: r.code,
+                        from: period.from,
+                        to: period.to,
+                      })
+                  : office
+                    ? (r) => add("Targets", { ...r, owner: r.code })
+                    : (r) => go("Orders", monthlyOrders(r))
               }
             />
           ) : page === "DistributionReport" ? (

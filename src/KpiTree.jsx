@@ -1,3 +1,4 @@
+import { performanceTree } from "./performance";
 import React, { useState } from "react";
 import { ChevronRight, Pencil, ClipboardList } from "lucide-react";
 import SearchInput from "./SearchInput";
@@ -5,7 +6,26 @@ import { visibleKpiTree } from "./kpi";
 
 const amount = (value) => value.toLocaleString("en-US");
 
-function Branch({ node, expanded, onMpo, office, root = false }) {
+const metrics = [
+  ["visits", "Visited"],
+  ["shops", "Ordered shops"],
+  ["noOrder", "No order"],
+  ["calls", "Calls"],
+  ["ordered", "Ordered"],
+  ["sent", "Delivered"],
+  ["back", "Returns"],
+  ["netSales", "Net sales"],
+];
+function PerformanceValues({ node }) {
+  return metrics.map(([key, label]) => (
+    <span key={key}>
+      <small>{label}</small>
+      {amount(node[key])}
+    </span>
+  ));
+}
+
+function Branch({ node, expanded, onMpo, office, performance, root = false }) {
   const [open, setOpen] = useState(expanded ?? root);
   const { name, role, code, target, net, rate, children, count, unset } = node;
   const leaf = role === "MPO";
@@ -21,15 +41,17 @@ function Branch({ node, expanded, onMpo, office, root = false }) {
         onClick={() => (leaf ? onMpo(node) : setOpen(!open))}
         title={
           leaf
-            ? office
-              ? "Set monthly target"
-              : "View monthly orders"
+            ? performance
+              ? "View sales orders"
+              : office
+                ? "Set monthly target"
+                : "View monthly orders"
             : undefined
         }
       >
         <span className="kpi-person">
           {leaf ? (
-            office ? (
+            office && !performance ? (
               <Pencil />
             ) : (
               <ClipboardList />
@@ -45,35 +67,51 @@ function Branch({ node, expanded, onMpo, office, root = false }) {
               {code && role + " · " + code}
               {!leaf &&
                 (code ? " · " : "") + count + " MPO" + (count === 1 ? "" : "s")}
-              {unset > 0 && " · " + unset + " unset"}
+              {!performance && unset > 0 && " · " + unset + " unset"}
             </sub>
           </span>
         </span>
-        <span>
-          <small>Target</small>
-          {target ? amount(target) : "Unset"}
-        </span>
-        <span>
-          <small>Net sales</small>
-          {amount(net)}
-        </span>
-        <span>
-          <small>Remaining</small>
-          {target ? amount(Math.max(0, target - net)) : "—"}
-        </span>
-        <span className="kpi-rate">
-          <small>Achievement</small>
-          {rate == null ? "—" : rate + "%"}
-          {target > 0 && (
-            <progress
-              aria-label={name + " achievement"}
-              max="100"
-              value={Math.min(100, Math.max(0, rate))}
-            />
-          )}
-        </span>
-        <span className="kpi-status">{status}</span>
+        {performance ? (
+          <PerformanceValues node={node} />
+        ) : (
+          <>
+            <span>
+              <small>Target</small>
+              {target ? amount(target) : "Unset"}
+            </span>
+            <span>
+              <small>Net sales</small>
+              {amount(net)}
+            </span>
+            <span>
+              <small>Remaining</small>
+              {target ? amount(Math.max(0, target - net)) : "—"}
+            </span>
+            <span className="kpi-rate">
+              <small>Achievement</small>
+              {rate == null ? "—" : rate + "%"}
+              {target > 0 && (
+                <progress
+                  aria-label={name + " achievement"}
+                  max="100"
+                  value={Math.min(100, Math.max(0, rate))}
+                />
+              )}
+            </span>
+            <span className="kpi-status">{status}</span>
+          </>
+        )}
       </button>
+      {performance &&
+        !leaf &&
+        (open || empty) &&
+        node.own &&
+        (node.own.visits > 0 || node.own.calls > 0) && (
+          <div className="personal-activity">
+            {role} personal activity · {node.own.visits} visited ·{" "}
+            {node.own.calls} doctor calls
+          </div>
+        )}
       {!leaf &&
         open &&
         children.map((child) => (
@@ -81,6 +119,7 @@ function Branch({ node, expanded, onMpo, office, root = false }) {
             key={child.code}
             node={child}
             expanded={expanded}
+            performance={performance}
             office={office}
             onMpo={onMpo}
           />
@@ -91,6 +130,7 @@ function Branch({ node, expanded, onMpo, office, root = false }) {
 
 export default function KpiTree({
   viewer,
+  performance,
   users,
   rows,
   filters,
@@ -99,7 +139,9 @@ export default function KpiTree({
   onMpo,
 }) {
   const office = viewer.role === "Office";
-  const tree = visibleKpiTree(viewer, users, rows, filters, query);
+  const { tree, total } = performance
+    ? performanceTree(viewer, users, rows, filters, query)
+    : { tree: visibleKpiTree(viewer, users, rows, filters, query) };
   const [all, setAll] = useState(null);
   const filterKey = JSON.stringify([
     filters.rsm,
@@ -110,7 +152,9 @@ export default function KpiTree({
   const auto = !!(query.trim() || filters.rsm || filters.tm || filters.owner);
   const expanded = all?.filterKey === filterKey ? all.value : auto || undefined;
   return (
-    <section className="card kpi-tree">
+    <section
+      className={"card kpi-tree" + (performance ? " performance-tree" : "")}
+    >
       <div className="bar">
         <SearchInput
           placeholder={
@@ -133,14 +177,37 @@ export default function KpiTree({
           ))}
         </div>
       </div>
+      {performance && (
+        <p className="perf-note">
+          Amounts in Ks. Shop counts are unique per person. Team totals include
+          manager visits and calls. Search narrows the list only.
+        </p>
+      )}
       <div className="kpi-line kpi-head">
         <span>Sales team</span>
-        <span>Target (Ks)</span>
-        <span>Net sales (Ks)</span>
-        <span>Remaining (Ks)</span>
-        <span>Achievement</span>
-        <span>Status</span>
+        {performance ? (
+          metrics.map(([key, label]) => <span key={key}>{label}</span>)
+        ) : (
+          <>
+            <span>Target (Ks)</span>
+            <span>Net sales (Ks)</span>
+            <span>Remaining (Ks)</span>
+            <span>Achievement</span>
+            <span>Status</span>
+          </>
+        )}
       </div>
+      {performance && office && (
+        <div className="kpi-line perf-total">
+          <b>
+            {" "}
+            {filters.owner || filters.tm || filters.rsm
+              ? "Filtered total"
+              : "Company total"}
+          </b>
+          <PerformanceValues node={total} />
+        </div>
+      )}
       <div key={filterKey + "-" + all?.seq}>
         {tree.map((node) => (
           <Branch
@@ -148,6 +215,7 @@ export default function KpiTree({
             node={node}
             key={node.code}
             expanded={expanded}
+            performance={performance}
             office={office}
             onMpo={onMpo}
           />
