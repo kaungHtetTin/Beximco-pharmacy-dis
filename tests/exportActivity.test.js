@@ -200,3 +200,48 @@ test("Distributors cannot export sample receipts", () => {
     /access denied/,
   );
 });
+
+test("Medicine export keeps filtered rows, numeric unit prices and same-distributor FOC references", async () => {
+  const row = {
+    id: 1,
+    code: "A",
+    name: "Alpha",
+    active: true,
+    dist: "GHI",
+    method: "Highest",
+    units: [
+      { unit: "Strip", factor: 1, price: 100 },
+      { unit: "Box", factor: 10, price: 950, discount: 2.5 },
+    ],
+    tiers: [
+      {
+        buy: 10,
+        unit: "Box",
+        gifts: [0, 2, 3].map((product) => ({ product, qty: 1, unit: "Strip" })),
+      },
+    ],
+  };
+  const { file, name } = activityWorkbook({
+    page: "Products",
+    rows: [row],
+    products: [
+      row,
+      { id: 2, code: "B", name: "Beta", dist: "GHI" },
+      { id: 3, name: "Private", dist: "JDS" },
+    ],
+    filters: { dist: "GHI" },
+    query: "Alpha",
+  });
+  assert.equal(name, "Medicines.xlsx");
+  const files = unzipSync(new Uint8Array(await file.toArrayBuffer()));
+  const sheet = (i) => strFromU8(files["xl/worksheets/sheet" + i + ".xml"]);
+  assert.deepEqual(
+    [1, 2, 3].map((i) => sheet(i).match(/<row /g).length),
+    [4, 5, 6],
+  );
+  assert.match(sheet(2), /<c r="F5"[^>]*><v>950<\/v>/);
+  assert.match(sheet(2), /<c r="G5"[^>]*><v>2.5<\/v>/);
+  const strings = strFromU8(files["xl/sharedStrings.xml"]);
+  assert.match(strings, /Beta/);
+  assert.doesNotMatch(strings, /Private|Start to Latest/);
+});

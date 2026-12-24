@@ -423,6 +423,7 @@ function Workspace({
       .includes(q.toLowerCase()),
   );
   const canExportList =
+    page === "Products" ||
     page === "Orders" ||
     (!dist && (page === "Samples" || fieldPages.includes(page)));
   const add = (k, d = {}) => open({ kind: k, d }),
@@ -738,6 +739,9 @@ function Workspace({
                     key={page}
                     page={page}
                     rows={data}
+                    products={
+                      page === "Products" ? list("Products") : undefined
+                    }
                     role={me.role}
                     filters={f}
                     query={q}

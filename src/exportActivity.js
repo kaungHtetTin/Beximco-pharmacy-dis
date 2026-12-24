@@ -9,9 +9,11 @@ export function activityWorkbook({
   orderId,
   distance,
   role,
+  products = rows,
 }) {
   const visits = page === "Visits";
   const title = {
+    Products: "Medicines",
     Orders: "Sales orders",
     Samples: "Sample receipts",
     Visits: "Visit reports",
@@ -21,7 +23,7 @@ export function activityWorkbook({
   }[page];
   const dates = (filters.from || "Start") + " to " + (filters.to || "Latest");
   const scope = [
-    dates,
+    page !== "Products" && dates,
     filters.rsm,
     filters.tm,
     filters.owner,
@@ -33,6 +35,7 @@ export function activityWorkbook({
   ]
     .filter(Boolean)
     .join("   •   ");
+  if (page === "Products") return medicineWorkbook(rows, products, scope);
   const name = title + " " + dates + ".xlsx";
   if (page === "Samples") {
     if (role === "Distributor") throw new Error("Sample receipt access denied");
@@ -183,6 +186,70 @@ export function activityWorkbook({
   return {
     name,
     file: writeExcelFile([reportSheet(title, scope, columns, rows)]),
+  };
+}
+
+function medicineWorkbook(rows, products, scope) {
+  const common = [
+    ["Code", 18, (r) => r.code],
+    ["Medicine", 36, (r) => r.name],
+    ["Distributor", 20, (r) => r.dist],
+  ];
+  const summary = [
+    ...common,
+    [
+      "Units & prices (Ks)",
+      36,
+      (r) =>
+        r.units
+          .map((u) => u.unit + " · " + Number(u.price).toLocaleString("en-US"))
+          .join("\n"),
+    ],
+    ["FOC tiers", 14, (r) => r.tiers.length, Number],
+    ["Status", 16, (r) => (r.active ? "Active" : "Inactive")],
+  ];
+  const prices = [
+    ...common,
+    ["Unit", 18, (r) => r.unit.unit],
+    ["Conversion factor", 22, (r) => r.unit.factor, Number],
+    ["Price (Ks)", 18, (r) => r.unit.price, Number],
+    ["Discount (%)", 18, (r) => r.unit.discount ?? 0, Number],
+  ];
+  const rules = [
+    ...common,
+    ["Calculation", 20, (r) => r.method],
+    ["Buy qty", 14, (r) => r.tier.buy, Number],
+    ["Buy unit", 16, (r) => r.tier.unit],
+    ["Gift code", 18, (r) => r.reward?.code],
+    ["Gift medicine", 36, (r) => r.reward?.name ?? "Unavailable"],
+    ["Gift qty", 14, (r) => r.gift.qty, Number],
+    ["Gift unit", 16, (r) => r.gift.unit],
+  ];
+  // Resolve gift names from accessible medicines even when search hides the gift.
+  const catalog = new Map(products.map((p) => [Number(p.id), p]));
+  const units = rows.flatMap((r) => r.units.map((unit) => ({ ...r, unit })));
+  const gifts = rows.flatMap((r) =>
+    r.tiers.flatMap((tier) =>
+      tier.gifts.map((gift) => {
+        const product = Number(gift.product)
+          ? catalog.get(Number(gift.product))
+          : r;
+        return {
+          ...r,
+          tier,
+          gift,
+          reward: product?.dist === r.dist ? product : null,
+        };
+      }),
+    ),
+  );
+  return {
+    name: "Medicines.xlsx",
+    file: writeExcelFile([
+      reportSheet("Medicines", scope, summary, rows),
+      reportSheet("Unit prices", scope, prices, units),
+      reportSheet("FOC rules", scope, rules, gifts),
+    ]),
   };
 }
 
