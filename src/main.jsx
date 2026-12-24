@@ -1,3 +1,4 @@
+import { monthlyKpis, teamKpi } from "./kpi";
 import Branding, { applyIcons, useIcons } from "./Branding";
 import SearchInput from "./SearchInput";
 import DistributionReport from "./DistributionReport";
@@ -344,16 +345,26 @@ function Workspace({
   const alerts = events(list("Orders")).sort((a, b) =>
     b.at.localeCompare(a.at),
   );
-  const stats = reps
+  const kpiMonth = f.month || month;
+  const kpiRows = monthlyKpis(reps, list("Targets"), monthly, kpiMonth);
+  const managers = tm
+    ? [me]
+    : office && page === "Targets"
+      ? users.filter(
+          (u) =>
+            u.role === "TM" &&
+            (!f.tm || u.code === f.tm) &&
+            (!f.owner ||
+              reps.some((r) => r.code === f.owner && r.tm === u.code)),
+        )
+      : [];
+  const stats = kpiRows
     .filter((r) => (!f.owner || r.code === f.owner) && (!f.tm || r.tm === f.tm))
     .map((u) => {
-      let m = f.month || month,
-        by = (r) => r.owner === u.code,
+      let by = (r) => r.owner === u.code,
         os = range.filter(by).filter((r) => r.status !== "Cancelled"),
         vs = list("Visits").filter((r) => by(r) && within(r.created, period)),
-        es = ev.filter((e) => by(e.order)),
-        target = list("Targets").find((r) => by(r) && r.month === m)?.target,
-        net = monthly?.[u.code]?.[m] ?? 0;
+        es = ev.filter((e) => by(e.order));
       return {
         ...u,
         visits: new Set(
@@ -372,10 +383,6 @@ function Workspace({
         ordered: total(os),
         sent: value(es, "deliver"),
         back: value(es, "return"),
-        net,
-        target,
-        month: m,
-        rate: target ? Math.floor((net / target) * 1000) / 10 : null,
       };
     });
   let data =
@@ -645,6 +652,18 @@ function Workspace({
             </div>
           </div>
           {error && <p className="error">{error}</p>}
+          {["Overview", "Targets"].includes(page) &&
+            managers.map((manager) => {
+              const team = teamKpi(kpiRows, manager);
+              return team.count || tm ? (
+                <TeamSummary
+                  key={manager.code}
+                  team={team}
+                  month={kpiMonth}
+                  open={page === "Overview" ? () => go("Targets") : null}
+                />
+              ) : null;
+            })}
           {page === "Overview" ? (
             <Dashboard {...{ ev, range, stats, period, go, detail, rep }} />
           ) : page === "DistributionReport" ? (
@@ -923,6 +942,57 @@ function Table({
       </table>
       {!data.length && <p className="empty">No records to show</p>}
     </div>
+  );
+}
+function TeamSummary({ team, month, open }) {
+  const { manager, count, unset, target, net, rate } = team;
+  return (
+    <section className="card team-kpi">
+      <div className="between">
+        <div>
+          <h2>Team KPI · {manager.name}</h2>
+          <sub>
+            {month} · All {count} MPOs · {manager.code}
+          </sub>
+        </div>
+        {open && (
+          <button className="bare link" onClick={open}>
+            Monthly KPI <ChevronRight />
+          </button>
+        )}
+      </div>
+      <div className="team-values">
+        <div>
+          Team target<strong>{target ? money(target) + " Ks" : "Unset"}</strong>
+        </div>
+        <div>
+          Net sales<strong>{money(net)} Ks</strong>
+        </div>
+        <div>
+          Remaining
+          <strong>
+            {target ? money(Math.max(0, target - net)) + " Ks" : "—"}
+          </strong>
+        </div>
+        <div>
+          Achievement<strong>{rate == null ? "—" : rate + "%"}</strong>
+        </div>
+      </div>
+      {target > 0 && (
+        <progress
+          aria-label="Team target progress"
+          max="100"
+          value={Math.min(100, Math.max(0, rate))}
+        />
+      )}
+      {unset > 0 && (
+        <sub>
+          {unset} of {count} MPOs have no target. Net sales include the entire
+          team.
+        </sub>
+      )}
+      {!count && <sub>No MPOs assigned.</sub>}
+    </section>
   );
 }
 function Dashboard({ ev, range, period, go, detail, stats, rep }) {

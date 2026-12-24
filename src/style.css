@@ -1388,3 +1388,34 @@ dialog:has(.lookup) {
     white-space: nowrap;
   }
 }
+.team-kpi {
+  margin-bottom: 18px;
+  padding: 18px;
+}
+.team-kpi .between {
+  flex-wrap: wrap;
+}
+.team-values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.team-values strong {
+  display: block;
+  color: var(--ink, #18253c);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.team-kpi progress {
+  width: 100%;
+  accent-color: var(--blue);
+}
+@media (max-width: 820px) {
+  .team-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

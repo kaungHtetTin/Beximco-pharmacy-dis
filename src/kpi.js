@@ -1,0 +1,31 @@
+export function monthlyKpis(users, targets, monthly, month) {
+  const goals = new Map(
+    targets.filter((t) => t.month === month).map((t) => [t.owner, t.target]),
+  );
+  const reps = users
+    .filter((u) => u.role === "MPO")
+    .map((u) => {
+      const target = goals.get(u.code);
+      const net = monthly?.[u.code]?.[month] ?? 0;
+      return { ...u, month, target, net, rate: achievement(net, target) };
+    });
+  return reps;
+}
+
+function achievement(net, target) {
+  return target ? Math.floor((net * 1000) / target) / 10 : null;
+}
+
+export function teamKpi(reps, manager) {
+  const members = reps.filter((u) => u.tm === manager.code);
+  const target = members.reduce((sum, u) => sum + (u.target || 0), 0);
+  const net = members.reduce((sum, u) => sum + u.net, 0);
+  return {
+    manager,
+    count: members.length,
+    unset: members.filter((u) => !u.target).length,
+    target,
+    net,
+    rate: achievement(net, target),
+  };
+}
