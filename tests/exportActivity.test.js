@@ -95,3 +95,53 @@ test("Sales orders keep numeric amounts, sale and FOC rows, and omit distributor
     /<c r="J5"[^>]*><v>1<\/v>/,
   );
 });
+
+test("Customer directory preserves leading zeros and all pages", async () => {
+  const xml = await report(
+    "Customers",
+    Array.from({ length: 32 }, (_, i) => ({
+      name: "ဆေးဆိုင် " + i,
+      type: "Pharmacy",
+      contact: "=Contact",
+      phone: "0912345",
+      address: "Yangon",
+      gps: "16.8,96.2",
+      owner: "Y-111",
+      created: "2026-12-01 10:00:00",
+    })),
+  );
+  for (const text of [
+    "ဆေးဆိုင် 31",
+    "Pharmacy",
+    "=Contact",
+    "0912345",
+    "Yangon",
+    "16.8,96.2",
+    "Y-111",
+    "2026-12-01 10:00:00",
+  ])
+    assert.ok(xml.includes(text));
+});
+test("Doctor directory exports clinic details without call history", async () => {
+  const xml = await report("Doctors", [
+    {
+      name: "Dr. မိုး",
+      speciality: "GP",
+      clinic: "Central",
+      gps: "16.8,96.2",
+      owner: "T1",
+      note: "call-only",
+    },
+  ]);
+  for (const text of ["Dr. မိုး", "GP", "Central", "16.8,96.2", "T1"])
+    assert.ok(xml.includes(text));
+  assert.doesNotMatch(xml, /call-only|Samples given/);
+});
+test("Distributors cannot export directories", () => {
+  for (const page of ["Customers", "Doctors"])
+    assert.throws(
+      () =>
+        activityWorkbook({ page, role: "Distributor", rows: [], filters: {} }),
+      /access denied/,
+    );
+});

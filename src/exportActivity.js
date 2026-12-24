@@ -11,12 +11,13 @@ export function activityWorkbook({
   role,
 }) {
   const visits = page === "Visits";
-  const title =
-    page === "Orders"
-      ? "Sales orders"
-      : visits
-        ? "Visit reports"
-        : "Doctor calls";
+  const title = {
+    Orders: "Sales orders",
+    Visits: "Visit reports",
+    Calls: "Doctor calls",
+    Customers: "Customers",
+    Doctors: "Doctors",
+  }[page];
   const dates = (filters.from || "Start") + " to " + (filters.to || "Latest");
   const scope = [
     dates,
@@ -32,6 +33,35 @@ export function activityWorkbook({
     .filter(Boolean)
     .join("   •   ");
   const name = title + " " + dates + ".xlsx";
+  if (page === "Customers" || page === "Doctors") {
+    if (role === "Distributor") throw new Error("Directory access denied");
+    const fields =
+      page === "Customers"
+        ? [
+            ["Customer", 34, (r) => r.name],
+            ["Type", 18, (r) => r.type],
+            ["Phone", 20, (r) => r.phone],
+            ["Address", 42, (r) => r.address],
+            ["Contact", 26, (r) => r.contact],
+            ["Customer GPS", 28, (r) => r.gps],
+          ]
+        : [
+            ["Doctor", 34, (r) => r.name],
+            ["Speciality", 24, (r) => r.speciality],
+            ["Clinic", 36, (r) => r.clinic],
+            ["Clinic GPS", 28, (r) => r.gps],
+          ];
+    const columns = [
+      ...fields,
+      ["Recorded by", 26, (r) => username(r.owner)],
+      ["Staff code", 16, (r) => r.owner],
+      ["Recorded at", 23, (r) => r.created],
+    ];
+    return {
+      name,
+      file: writeExcelFile([reportSheet(title, scope, columns, rows)]),
+    };
+  }
   if (page === "Orders") {
     const orders = [
       ["Order ID", 16, orderId],
