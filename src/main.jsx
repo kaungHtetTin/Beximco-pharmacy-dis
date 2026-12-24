@@ -16,6 +16,7 @@ import SearchSelect from "./SearchSelect";
 import React, { useState as state, useEffect as effect } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Download,
   Image as ImageIcon,
   Moon,
   Sun,
@@ -719,7 +720,13 @@ function Workspace({
             />
           ) : (
             <div className="card">
-              <div className="bar">
+              <div
+                className={
+                  page === "Visits" || page === "Calls"
+                    ? "bar activity-tools"
+                    : "bar"
+                }
+              >
                 <SearchInput
                   placeholder={"Search " + names[page].toLowerCase()}
                   value={q}
@@ -729,6 +736,16 @@ function Workspace({
                   }}
                 />
                 <span>{data.length} records</span>
+                {(page === "Visits" || page === "Calls") && (
+                  <ActivityExport
+                    key={page}
+                    page={page}
+                    rows={data}
+                    filters={f}
+                    query={q}
+                    username={username}
+                  />
+                )}
               </div>
               <Table
                 {...{ page, detail, go, add, office, me, username }}
@@ -771,6 +788,40 @@ function Workspace({
         />
       )}
     </div>
+  );
+}
+function ActivityExport(props) {
+  const [busy, setBusy] = state(false);
+  const [failed, setFailed] = state(false);
+  async function download() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { exportActivity } = await import("./exportActivity");
+      await exportActivity({ ...props, orderId, distance: mpoDistance });
+    } catch (error) {
+      console.error(error);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy || !props.rows.length}
+        onClick={download}
+      >
+        <Download />
+        {busy ? "Exporting…" : "Export Excel"}
+      </button>
+      {failed && (
+        <span role="alert" className="error">
+          Excel export failed. Please try again.
+        </span>
+      )}
+    </>
   );
 }
 function Status({ r }) {
