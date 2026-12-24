@@ -17,11 +17,16 @@ function achievement(net, target) {
 }
 
 export function teamKpi(reps, manager) {
-  const members = reps.filter((u) => u.tm === manager.code);
+  return {
+    manager,
+    ...summarizeKpi(reps.filter((u) => u.tm === manager.code)),
+  };
+}
+
+export function summarizeKpi(members) {
   const target = members.reduce((sum, u) => sum + (u.target || 0), 0);
   const net = members.reduce((sum, u) => sum + u.net, 0);
   return {
-    manager,
     count: members.length,
     unset: members.filter((u) => !u.target).length,
     target,

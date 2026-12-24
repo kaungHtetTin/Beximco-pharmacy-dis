@@ -1,4 +1,4 @@
-import { monthlyKpis, teamKpi } from "./kpi";
+import { monthlyKpis, teamKpi, summarizeKpi } from "./kpi";
 import Branding, { applyIcons, useIcons } from "./Branding";
 import SearchInput from "./SearchInput";
 import DistributionReport from "./DistributionReport";
@@ -652,13 +652,20 @@ function Workspace({
             </div>
           </div>
           {error && <p className="error">{error}</p>}
+          {office && page === "Overview" && (
+            <KpiSummary
+              summary={summarizeKpi(kpiRows)}
+              month={kpiMonth}
+              open={() => go("Targets")}
+            />
+          )}
           {["Overview", "Targets"].includes(page) &&
             managers.map((manager) => {
               const team = teamKpi(kpiRows, manager);
               return team.count || tm ? (
-                <TeamSummary
+                <KpiSummary
                   key={manager.code}
-                  team={team}
+                  summary={team}
                   month={kpiMonth}
                   open={page === "Overview" ? () => go("Targets") : null}
                 />
@@ -944,15 +951,19 @@ function Table({
     </div>
   );
 }
-function TeamSummary({ team, month, open }) {
-  const { manager, count, unset, target, net, rate } = team;
+function KpiSummary({ summary, month, open }) {
+  const { manager, count, unset, target, net, rate } = summary;
+  const scope = manager ? "Team" : "Company";
   return (
     <section className="card team-kpi">
       <div className="between">
         <div>
-          <h2>Team KPI · {manager.name}</h2>
+          <h2>
+            {manager ? "Team KPI · " + manager.name : "Company monthly KPI"}
+          </h2>
           <sub>
-            {month} · All {count} MPOs · {manager.code}
+            {month} · All {count} {count === 1 ? "MPO" : "MPOs"}
+            {manager && " · " + manager.code}
           </sub>
         </div>
         {open && (
@@ -963,7 +974,8 @@ function TeamSummary({ team, month, open }) {
       </div>
       <div className="team-values">
         <div>
-          Team target<strong>{target ? money(target) + " Ks" : "Unset"}</strong>
+          {scope} target
+          <strong>{target ? money(target) + " Ks" : "Unset"}</strong>
         </div>
         <div>
           Net sales<strong>{money(net)} Ks</strong>
@@ -980,15 +992,14 @@ function TeamSummary({ team, month, open }) {
       </div>
       {target > 0 && (
         <progress
-          aria-label="Team target progress"
+          aria-label={scope + " target progress"}
           max="100"
           value={Math.min(100, Math.max(0, rate))}
         />
       )}
       {unset > 0 && (
         <sub>
-          {unset} of {count} MPOs have no target. Net sales include the entire
-          team.
+          {unset} of {count} MPOs have no target. Net sales include all MPOs.
         </sub>
       )}
       {!count && <sub>No MPOs assigned.</sub>}

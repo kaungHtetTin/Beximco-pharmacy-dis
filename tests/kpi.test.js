@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { monthlyKpis, teamKpi } from "../src/kpi.js";
+import { monthlyKpis, teamKpi, summarizeKpi } from "../src/kpi.js";
 
 const manager = { code: "T", role: "TM" };
 const users = [
@@ -41,4 +41,21 @@ test("Missing targets do not remove sales or create artificial percentages", () 
   assert.equal(calculate(goals, "2027-01").rate, null);
   assert.equal(calculate(goals, "2027-01").net, 0);
   assert.equal(teamKpi([], manager).rate, null);
+});
+
+test("Office combines all MPOs once across teams, including unassigned sales and excluding TM totals", () => {
+  const rows = monthlyKpis(
+    [...users, { code: "D", role: "MPO" }],
+    goals,
+    { ...totals, D: { [month]: 30 }, T: { [month]: 80 } },
+    month,
+  );
+  assert.deepEqual(summarizeKpi(rows), {
+    count: 4,
+    unset: 1,
+    target: 1300,
+    net: 910,
+    rate: 70,
+  });
+  assert.equal(summarizeKpi([]).rate, null);
 });
