@@ -690,6 +690,7 @@ function Workspace({
               users={users}
               key={page}
               performance={performance}
+              period={performance ? period : { month: kpiMonth }}
               rows={performance ? stats : kpiRows}
               filters={f}
               query={q}

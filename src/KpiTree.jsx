@@ -1,8 +1,8 @@
 import { performanceTree } from "./performance";
 import React, { useState } from "react";
-import { ChevronRight, Pencil, ClipboardList } from "lucide-react";
+import { Download, ChevronRight, Pencil, ClipboardList } from "lucide-react";
 import SearchInput from "./SearchInput";
-import { visibleKpiTree } from "./kpi";
+import { summarizeKpi, visibleKpiTree } from "./kpi";
 
 const amount = (value) => value.toLocaleString("en-US");
 
@@ -130,6 +130,7 @@ function Branch({ node, expanded, onMpo, office, performance, root = false }) {
 
 export default function KpiTree({
   viewer,
+  period,
   performance,
   users,
   rows,
@@ -142,6 +143,28 @@ export default function KpiTree({
   const { tree, total } = performance
     ? performanceTree(viewer, users, rows, filters, query)
     : { tree: visibleKpiTree(viewer, users, rows, filters, query) };
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function download() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { exportHierarchy } = await import("./exportHierarchy");
+      await exportHierarchy({
+        tree,
+        period,
+        filters,
+        query,
+        metrics: performance ? metrics : null,
+        company: office ? (performance ? total : summarizeKpi(rows)) : null,
+      });
+    } catch (error) {
+      console.error(error);
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
   const [all, setAll] = useState(null);
   const filterKey = JSON.stringify([
     filters.rsm,
@@ -175,8 +198,21 @@ export default function KpiTree({
               {value ? "Expand all" : "Collapse all"}
             </button>
           ))}
+          <button
+            type="button"
+            disabled={busy || !tree.length}
+            onClick={download}
+          >
+            <Download />
+            {busy ? "Exporting…" : "Export Excel"}
+          </button>
         </div>
       </div>
+      {failed && (
+        <p role="alert" className="error">
+          Excel export failed. Please try again.
+        </p>
+      )}
       {performance && (
         <p className="perf-note">
           Amounts in Ks. Shop counts are unique per person. Team totals include
