@@ -94,7 +94,8 @@ export default function SearchSelect({
         styles={{ menuPortal: (base) => ({ ...base, zIndex: 20 }) }}
         theme={(theme) => ({
           ...theme,
-          borderRadius: 6,
+          borderRadius: 4,
+          spacing: { ...theme.spacing, controlHeight: 34, baseUnit: 3 },
           colors: {
             ...theme.colors,
             primary: "#1460e8",

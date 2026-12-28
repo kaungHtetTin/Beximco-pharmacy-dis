@@ -108,7 +108,7 @@ const roles = {
   "Y-111": "MPO",
   GHI: "Distributor",
 };
-const colors = ["#2066ed", "#ffb337", "#20b8ab", "#a8b2c6"];
+const colors = ["#2469ed", "#f5a629", "#0ab499", "#9daec6"];
 const group = (r) =>
   r.status === "Delivered"
     ? 0
@@ -947,7 +947,7 @@ function Table({
     columns.push(page === "Orders" ? "MPO distance" : "Distance");
   return (
     <div className="scroll">
-      <table>
+      <table data-list={page}>
         <thead>
           <tr>
             {columns.map((c) => (
@@ -1098,7 +1098,11 @@ function KpiSummary({ summary, month, open }) {
             {manager ? scope + " KPI · " + manager.name : "Company monthly KPI"}
           </h2>
           <sub>
-            {month} · All {count} {count === 1 ? "MPO" : "MPOs"}
+            {new Date(month + "-01T00:00:00").toLocaleDateString("en-US", {
+              month: "long",
+              year: "numeric",
+            })}{" "}
+            · All {count} {count === 1 ? "MPO" : "MPOs"}
             {manager && " · " + manager.code}
           </sub>
         </div>
@@ -1894,53 +1898,55 @@ function RecordPanel(props) {
           : "";
     return (
       <>
-        <label>
-          {site ? site + " GPS location" : "GPS location"}{" "}
-          {optional ? "(optional)" : ""}
-          <input
-            placeholder="Latitude,longitude"
-            value={d.gps || ""}
-            onChange={(e) => edit({ gps: e.target.value })}
-            required={!optional}
-          />
-        </label>
-        <button
-          type="button"
-          disabled={loc}
-          onClick={() => {
-            if (!navigator.geolocation)
-              return err("GPS requires HTTPS or localhost");
-            locate(true);
-            navigator.geolocation.getCurrentPosition(
-              (p) => {
-                locate(false);
-                err("");
-                set((prev) =>
-                  prev.customerId === d.customerId &&
-                  prev.doctor === d.doctor &&
-                  prev.gps === d.gps
-                    ? {
-                        ...prev,
-                        gps: p.coords.latitude + "," + p.coords.longitude,
-                      }
-                    : prev,
-                );
-              },
-              () => {
-                locate(false);
-                err("GPS unavailable. Enter coordinates manually.");
-              },
-              { timeout: 12000, enableHighAccuracy: true },
-            );
-          }}
-        >
-          <Navigation />
-          {loc
-            ? "Locating…"
-            : site
-              ? "Use device location for " + site.toLowerCase()
-              : "Get current location"}
-        </button>
+        <div className="gps-fields">
+          <label>
+            {site ? site + " GPS location" : "GPS location"}{" "}
+            {optional ? "(optional)" : ""}
+            <input
+              placeholder="Latitude,longitude"
+              value={d.gps || ""}
+              onChange={(e) => edit({ gps: e.target.value })}
+              required={!optional}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={loc}
+            onClick={() => {
+              if (!navigator.geolocation)
+                return err("GPS requires HTTPS or localhost");
+              locate(true);
+              navigator.geolocation.getCurrentPosition(
+                (p) => {
+                  locate(false);
+                  err("");
+                  set((prev) =>
+                    prev.customerId === d.customerId &&
+                    prev.doctor === d.doctor &&
+                    prev.gps === d.gps
+                      ? {
+                          ...prev,
+                          gps: p.coords.latitude + "," + p.coords.longitude,
+                        }
+                      : prev,
+                  );
+                },
+                () => {
+                  locate(false);
+                  err("GPS unavailable. Enter coordinates manually.");
+                },
+                { timeout: 12000, enableHighAccuracy: true },
+              );
+            }}
+          >
+            <Navigation />
+            {loc
+              ? "Locating…"
+              : site
+                ? "Use device location for " + site.toLowerCase()
+                : "Get current location"}
+          </button>
+        </div>
         {(needsPosition || k === "Orders") && (
           <RepPosition role={me.role} record={d} kind={k} edit={edit} />
         )}
@@ -2660,33 +2666,35 @@ function RecordPanel(props) {
               ? me.role + " " + me.code
               : "MPO " + me.code + " · TM " + me.tm}
           </sub>
-          {k === "Orders" &&
-            field(
-              "Distributor",
-              "dist",
-              opts("Distributor"),
+          <div className="order-parties">
+            {k === "Orders" &&
+              field(
+                "Distributor",
+                "dist",
+                opts("Distributor"),
+                null,
+                true,
+                d,
+                [],
+                (v) => edit({ dist: v, items: [{}] }),
+                !!d.id,
+              )}
+            {field(
+              "Customer",
+              "customerId",
+              options(customers),
               null,
               true,
               d,
               [],
-              (v) => edit({ dist: v, items: [{}] }),
-              !!d.id,
+              (v) => selectCustomer(customers.find((x) => x.id == v)),
             )}
-          {field(
-            "Customer",
-            "customerId",
-            options(customers),
-            null,
-            true,
-            d,
-            [],
-            (v) => selectCustomer(customers.find((x) => x.id == v)),
-          )}
-          {!shop && (
-            <button type="button" onClick={() => startCustomer()}>
-              Add customer
-            </button>
-          )}
+            {!shop && (
+              <button type="button" onClick={() => startCustomer()}>
+                Add customer
+              </button>
+            )}
+          </div>
           {shop && (
             <>
               <div className="box">
@@ -2709,28 +2717,38 @@ function RecordPanel(props) {
                   ? "Changes apply only to this visit."
                   : "Delivery details are shared with the distributor. Changes apply only to this order."}
               </sub>
-              {note(
-                k === "Visits" ? "Visit address" : "Delivery address",
-                "address",
-              )}
-              {field("Phone number", "phone", null, "tel", false)}
-              <button type="button" onClick={() => selectCustomer(shop)}>
-                Restore customer details
-              </button>
+              <div className="contact-fields">
+                {note(
+                  k === "Visits" ? "Visit address" : "Delivery address",
+                  "address",
+                )}
+                {field("Phone number", "phone", null, "tel", false)}
+                <button type="button" onClick={() => selectCustomer(shop)}>
+                  Restore customer details
+                </button>
+              </div>
             </>
           )}
           {gps(k === "Orders")}
           {k === "Orders" && (
             <>
-              {field("Requested delivery", "delivery", null, "datetime-local")}
-              {items()}
+              <div className="payment-fields">
+                {field(
+                  "Requested delivery",
+                  "delivery",
+                  null,
+                  "datetime-local",
+                )}
 
-              {field("Payment type", "payment", [
-                "Cash",
-                "Credit",
-                "Consignment",
-              ])}
-              {d.payment === "Credit" && field("Due date", "due", null, "date")}
+                {field("Payment type", "payment", [
+                  "Cash",
+                  "Credit",
+                  "Consignment",
+                ])}
+                {d.payment === "Credit" &&
+                  field("Due date", "due", null, "date")}
+              </div>
+              {items()}
             </>
           )}
           {note("Remark", "note")}
@@ -2811,7 +2829,7 @@ function RecordPanel(props) {
           if (event.target === event.currentTarget) dismiss();
         }}
       >
-        <form className="panel-form" onSubmit={submit}>
+        <form className="panel-form" data-form={k} onSubmit={submit}>
           <div className="bar">
             <h2 id={headingId}>{title}</h2>
             <button

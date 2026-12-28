@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="370" height="160" viewBox="0 0 370 160" fill="none">
+ <defs>
+  <linearGradient id="fade"><stop stop-color="#80dfff" stop-opacity="0"/><stop offset=".6" stop-color="#73dbff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".55"/></linearGradient>
+  <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1" fill="#bcf7ff" opacity=".24"/></pattern>
+ </defs>
+ <path fill="url(#grid)" d="M176 0h194v160H176z"/>
+ <path stroke="url(#fade)" stroke-width="1.5" d="M0 27l67 39 57-33 57 33v66l-57 33-57-33V66m114 0 57-33V-33m0 66 57 33v66l-57 33-57-33m114 0 57 33m-57-99 57-33V-33m0 66 57 33M124 33V-33M188 71l49-29m51 29v56m-48 29-49-28m-60-90 42 25"/>
+ <g fill="#a9e8ff" opacity=".5"><circle cx="181" cy="66" r="4"/><circle cx="238" cy="33" r="5"/><circle cx="295" cy="66" r="5"/><circle cx="295" cy="132" r="4"/><circle cx="352" cy="33" r="3"/></g>
+</svg>

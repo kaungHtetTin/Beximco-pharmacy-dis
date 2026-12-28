@@ -42,7 +42,7 @@ export function RepPosition({ record, kind, edit, role }) {
   return (
     <>
       {!record.id && (
-        <div className="box stack">
+        <div className="box stack device-fields">
           <strong>{role} device location</strong>
           <sub>
             Required at submission.{" "}
