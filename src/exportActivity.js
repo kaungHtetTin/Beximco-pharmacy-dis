@@ -29,6 +29,8 @@ export function activityWorkbook({
   const dates = (filters.from || "Start") + " to " + (filters.to || "Latest");
   const scope = [
     page !== "Products" && dates,
+    filters.customerType && "Type: " + filters.customerType,
+    filters.speciality && "Speciality: " + filters.speciality,
     filters.rsm,
     filters.tm,
     filters.owner,

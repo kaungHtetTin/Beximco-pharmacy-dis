@@ -269,3 +269,16 @@ test("Customer, order and visit exports distinguish pharmacy owners and clinic d
       assert.ok(xml.includes(value));
   }
 });
+
+test("Customer workbook identifies the selected type and speciality", async () => {
+  const { file } = activityWorkbook({
+    page: "Customers",
+    rows: [{ name: "City", type: "Clinic", speciality: "GP", owner: "M1" }],
+    filters: { customerType: "Clinic", speciality: "GP" },
+    query: "City",
+    username: (c) => c,
+  });
+  const files = unzipSync(new Uint8Array(await file.toArrayBuffer()));
+  const strings = strFromU8(files["xl/sharedStrings.xml"]);
+  assert.match(strings, /Type: Clinic.*Speciality: GP.*Search: City/);
+});

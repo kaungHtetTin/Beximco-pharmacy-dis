@@ -84,6 +84,7 @@ const icons = {
   Targets: Target,
   Users: Users,
 };
+const customerTypes = ["Pharmacy", "Clinic", "Hospital"];
 const specialities = [
   "Phys",
   "Cardio",
@@ -416,6 +417,13 @@ function Workspace({
           : list(page).filter(
               (r) => matches(r) && within(r.date || r.created, period),
             );
+  if (page === "Customers") {
+    data = data.filter(
+      (r) =>
+        (!f.customerType || r.type === f.customerType) &&
+        (!f.speciality || r.speciality === f.speciality),
+    );
+  }
   data = data.filter((r) =>
     [
       r.code,
@@ -2227,6 +2235,26 @@ function RecordPanel(props) {
                   </div>
                 </>
               )}
+          {page === "Customers" && (
+            <>
+              {field(
+                "Customer type",
+                "customerType",
+                customerTypes,
+                null,
+                false,
+                d,
+                [],
+                (customerType) =>
+                  edit({
+                    customerType,
+                    speciality: customerType === "Pharmacy" ? "" : d.speciality,
+                  }),
+              )}
+              {d.customerType !== "Pharmacy" &&
+                field("Speciality", "speciality", specialities)}
+            </>
+          )}
           {office &&
             page !== "Products" &&
             field("Regional sales manager", "rsm", opts("RSM"))}
@@ -2454,7 +2482,7 @@ function RecordPanel(props) {
           {field(
             "Customer type",
             "type",
-            ["Pharmacy", "Clinic", "Hospital"],
+            customerTypes,
             null,
             true,
             d,
