@@ -265,12 +265,36 @@ function handle($u, $action, $d)
             "gps" => location($d, $action === "Doctors"),
         ];
         if ($action === "Customers") {
+            $old = $id ? record($id, "Customers") : null;
+            if ($old) {
+                check(
+                    $old["owner"] === $c &&
+                        $old["version"] == ($d["version"] ?? null),
+                    "Customer unavailable or changed",
+                );
+            }
+            $type = $d["type"] ?? "";
+            check(
+                in_array($type, ["Pharmacy", "Clinic", "Hospital"], true),
+                "Invalid customer type",
+            );
+            $pharmacy = $type === "Pharmacy";
+            foreach (["contact", "doctorName", "speciality"] as $key) {
+                check(is_string($d[$key] ?? ""), "Invalid customer details");
+            }
             $p += [
                 "address" => strval($d["address"] ?? ""),
                 "phone" => strval($d["phone"] ?? ""),
-                "contact" => strval($d["contact"] ?? ""),
-                "type" => requiredText($d["type"]),
+                "type" => $type,
+                "contact" => $pharmacy ? trim($d["contact"] ?? "") : "",
+                "doctorName" => $pharmacy ? "" : trim($d["doctorName"] ?? ""),
+                "speciality" => $pharmacy ? "" : trim($d["speciality"] ?? ""),
             ];
+            // Older clinics and hospitals could have a general contact.
+            if (!$pharmacy && ($old["type"] ?? null) === $type) {
+                $p["contact"] = $old["contact"] ?? "";
+            }
+            return save("Customers", $c, $p, null, $old);
         } else {
             $p += [
                 "clinic" => requiredText($d["clinic"]),
@@ -362,6 +386,14 @@ function handle($u, $action, $d)
         "note" => strval($d["note"] ?? ""),
         "tm" => $u["tm"],
     ];
+    // Snapshot the customer independently of Doctor Call profiles.
+    $details = [
+        "type" => $shop["type"],
+        "contact" => $shop["type"] === "Pharmacy" ? ($shop["contact"] ?? "") : "",
+        "doctorName" => $shop["doctorName"] ?? "",
+        "speciality" => $shop["speciality"] ?? "",
+    ];
+    $p += $details;
     // Store contact overrides on this visit or order, leaving the customer intact.
     foreach (["address", "phone"] as $field) {
         if (array_key_exists($field, $d)) {
@@ -374,17 +406,10 @@ function handle($u, $action, $d)
         return save($action, $c, $p);
     }
     check(in_array($d["payment"], ["Cash", "Credit", "Consignment"], true));
-    $doctor = null;
-    if (isset($d["doctorId"])) {
-        $doctor = record($d["doctorId"], "Doctors");
-        check($doctor["owner"] === $c, "Doctor unavailable");
-    }
     $p += [
         "payment" => $d["payment"],
         "paid" => $o["paid"] ?? "Unpaid",
         "due" => $d["payment"] === "Credit" ? validDate($d["due"]) : "",
-        "doctorId" => $doctor["id"] ?? null,
-        "doctorName" => $doctor["name"] ?? strval($d["doctorName"] ?? ""),
         "delivery" => validDate($d["delivery"], "Y-m-d\TH:i"),
         "rep" => $u["name"],
         "status" => "Pending",
@@ -399,7 +424,7 @@ function handle($u, $action, $d)
     }
     $orderId = save("Orders", $c, $p + $quote, $d["dist"], $o);
     if (!$o && $p["logVisit"]) {
-        save("Visits", $c, [
+        save("Visits", $c, $details + [
             "orderId" => $orderId,
             "customerId" => $p["customerId"],
             "name" => $p["name"],

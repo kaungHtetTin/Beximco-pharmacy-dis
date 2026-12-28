@@ -84,6 +84,18 @@ const icons = {
   Targets: Target,
   Users: Users,
 };
+const specialities = [
+  "Phys",
+  "Cardio",
+  "Nephro",
+  "Uro",
+  "Neuro",
+  "Ortho",
+  "Dental",
+  "GP",
+  "Endocrine",
+  "Rehab",
+];
 const fieldPages = ["Customers", "Doctors", "Visits", "Calls"];
 const names = {
   Overview: "Overview",
@@ -416,6 +428,9 @@ function Workspace({
       r.address,
       r.phone,
       r.rep,
+      r.contact,
+      r.doctorName,
+      r.speciality,
       r.items?.map((i) => i.name).join(" "),
     ]
       .join(" ")
@@ -899,7 +914,15 @@ function Table({
       "Visit time",
     ],
     Samples: ["Received", "MPO", "From", "Samples"],
-    Customers: ["Customer", "Type", "Phone", "Address", "Recorded by"],
+    Customers: [
+      "Customer",
+      "Type",
+      "Owner / Doctor",
+      "Speciality",
+      "Phone",
+      "Address",
+      "Recorded by",
+    ],
     Doctors: ["Doctor", "Speciality", "Clinic", "Recorded by"],
   }[page];
   if (showDistance)
@@ -996,7 +1019,15 @@ function Table({
                 values = [r.date, r.owner, r.source, items];
                 break;
               case "Customers":
-                values = [r.name, r.type, r.phone, r.address, r.owner];
+                values = [
+                  r.name,
+                  r.type,
+                  (r.type === "Pharmacy" ? r.contact : r.doctorName) || "—",
+                  r.speciality || "—",
+                  r.phone,
+                  r.address,
+                  r.owner,
+                ];
                 break;
               case "Doctors":
                 values = [r.name, r.speciality, r.clinic, r.owner];
@@ -1312,7 +1343,7 @@ function Dashboard({ ev, range, period, go, detail, stats, rep }) {
     </div>
   );
 }
-function Detail({ d: r, go, add, rep, office, dist, list, users }) {
+function Detail({ me, d: r, go, add, rep, office, dist, list, users }) {
   const ownerRole = users.find((u) => u.code === r.owner)?.role || "MPO";
   const order = r.kind === "Orders",
     product = r.kind === "Products",
@@ -1343,7 +1374,7 @@ function Detail({ d: r, go, add, rep, office, dist, list, users }) {
               ? "Added"
               : "Not added",
         Type: r.type,
-        Contact: r.contact,
+        [r.type === "Pharmacy" ? "Owner name" : "Contact"]: r.contact,
         Phone: r.phone,
         Address: r.address,
         Doctor: r.doctorName,
@@ -1399,6 +1430,11 @@ function Detail({ d: r, go, add, rep, office, dist, list, users }) {
             {i.name} · {i.qty} {i.unit}
           </div>
         ))}
+      {r.kind === "Customers" && r.owner === me.code && (
+        <button type="button" onClick={() => add("Customers", r)}>
+          Edit customer
+        </button>
+      )}
       {product && office && (
         <button type="button" onClick={() => add("Products", r)}>
           Edit medicine
@@ -1706,7 +1742,9 @@ function RecordPanel(props) {
       rs.map((p) => [
         p.id,
         p.name + " · " + (p.code || p.clinic || p.address || p.phone || p.id),
-        [p.phone, p.address, p.speciality, p.contact].filter(Boolean).join(" "),
+        [p.phone, p.address, p.speciality, p.contact, p.doctorName]
+          .filter(Boolean)
+          .join(" "),
       ]);
   const edit = (x) => set((prev) => ({ ...prev, ...x }));
   const update = (path, val) => {
@@ -2090,18 +2128,7 @@ function RecordPanel(props) {
   function doctorFields() {
     return (
       <>
-        {field("Speciality", "speciality", [
-          "Phys",
-          "Cardio",
-          "Nephro",
-          "Uro",
-          "Neuro",
-          "Ortho",
-          "Dental",
-          "GP",
-          "Endocrine",
-          "Rehab",
-        ])}
+        {field("Speciality", "speciality", specialities)}
         {field("Clinic name", "clinic")}
       </>
     );
@@ -2121,8 +2148,6 @@ function RecordPanel(props) {
       ...items,
     ]);
     if (k === "Calls") selectCallDoctor(profile);
-    else if (newProfile.kind === "Doctors")
-      edit({ doctorId: profile.id, doctorName: profile.name });
     else selectCustomer(profile, true);
     showProfile(null);
     props.refresh();
@@ -2134,7 +2159,7 @@ function RecordPanel(props) {
         Users: d.editing ? "Edit user" : "Add user",
         Products: d.id ? "Edit medicine" : "Add medicine",
         Targets: "Set monthly target",
-        Customers: "Add customer",
+        Customers: d.id ? "Edit customer" : "Add customer",
         Doctors: "Add doctor",
         Calls: "Log doctor call",
         Samples: "Record sample receipt",
@@ -2426,9 +2451,37 @@ function RecordPanel(props) {
     case "Customers":
       body = (
         <>
-          {field("Customer type", "type", ["Pharmacy", "Clinic", "Hospital"])}
-          {field("Name", "name")}
-          {note("Owner", "contact")}
+          {field(
+            "Customer type",
+            "type",
+            ["Pharmacy", "Clinic", "Hospital"],
+            null,
+            true,
+            d,
+            [],
+            (type) =>
+              edit({
+                type,
+                ...(type === "Pharmacy"
+                  ? { doctorName: "", speciality: "" }
+                  : { contact: "" }),
+              }),
+          )}
+          {field(d.type + " name", "name")}
+          {d.type === "Pharmacy" ? (
+            note("Owner name (optional)", "contact")
+          ) : (
+            <>
+              {note("Doctor name (optional)", "doctorName")}
+              {field(
+                "Speciality (optional)",
+                "speciality",
+                specialities,
+                null,
+                false,
+              )}
+            </>
+          )}
           {note("Phone", "phone")}
           {note("Address", "address")}
           {gps(true)}
@@ -2499,11 +2552,6 @@ function RecordPanel(props) {
     case "Orders":
     case "Visits": {
       const customers = profileOptions("Customers");
-      const doctors = k === "Orders" ? profileOptions("Doctors") : [];
-      const doctorChoices = options(doctors);
-      // Keep a legacy name without linking it to a potentially different doctor.
-      if (!d.doctorId && d.doctorName)
-        doctorChoices.unshift(["legacy", d.doctorName]);
       let shop = customers.find((x) => x.id == d.customerId);
       title =
         k === "Orders"
@@ -2548,9 +2596,24 @@ function RecordPanel(props) {
           )}
           {shop && (
             <>
+              <div className="box">
+                <strong>{shop.type}</strong>
+                {shop.type === "Pharmacy" ? (
+                  shop.contact && <sub>Owner name · {shop.contact}</sub>
+                ) : (
+                  <>
+                    {shop.doctorName && (
+                      <sub>Doctor name · {shop.doctorName}</sub>
+                    )}
+                    {shop.speciality && (
+                      <sub>Speciality · {shop.speciality}</sub>
+                    )}
+                  </>
+                )}
+              </div>
               <sub>
                 {k === "Visits"
-                  ? shop.type + " · Changes apply only to this visit."
+                  ? "Changes apply only to this visit."
                   : "Delivery details are shared with the distributor. Changes apply only to this order."}
               </sub>
               {note(
@@ -2566,28 +2629,6 @@ function RecordPanel(props) {
           {gps(k === "Orders")}
           {k === "Orders" && (
             <>
-              <SearchSelect
-                label="Doctor name"
-                createLabel="Add doctor"
-                choices={doctorChoices}
-                value={d.doctorId || (d.doctorName ? "legacy" : "")}
-                onSelect={(value) => {
-                  if (value === "legacy") return;
-                  const doctor = doctors.find(
-                    (doc) => doc.id === Number(value),
-                  );
-                  edit({
-                    doctorId: doctor?.id ?? null,
-                    doctorName: doctor?.name ?? "",
-                  });
-                }}
-                onCreate={startDoctor}
-              />
-              {!d.doctorName && (
-                <button type="button" onClick={() => startDoctor()}>
-                  Add doctor
-                </button>
-              )}
               {field("Requested delivery", "delivery", null, "datetime-local")}
               {items()}
 

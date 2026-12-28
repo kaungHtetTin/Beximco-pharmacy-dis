@@ -161,13 +161,32 @@ try {
         "speciality" => "GP",
         "gps" => $gps,
     ]);
-    $foreign = handle(account("Y-112"), "Doctors", [
-        "name" => "Test",
-        "clinic" => "Other",
-        "speciality" => "GP",
-        "gps" => $gps,
+    $counts = fn() => query("SELECT COUNT(*) FROM records WHERE kind IN ('Doctors','Calls')")->fetchColumn();
+    $beforeDoctors = $counts();
+    $pharmacy = handle($rep, "Customers", [
+        "type" => "Pharmacy", "name" => "Green", "contact" => "Min",
+        "doctorName" => "Ignore", "speciality" => "GP",
     ]);
-    denied(fn() => handle($rep, "Orders", $d + ["doctorId" => $foreign]));
+    $store = record($pharmacy, "Customers");
+    check($store["contact"] === "Min" && $store["doctorName"] === "" && $store["speciality"] === "");
+    $clinic = handle($rep, "Customers", ["name"=>"River Clinic", "type"=>"Clinic"]);
+    $blank = record($clinic, "Customers");
+    check($blank["doctorName"] === "" && $blank["speciality"] === "");
+    denied(fn()=>handle($tm,"Customers",$blank));
+    $updated = ["doctorName"=>"Dr. River", "speciality"=>"GP", "contact"=>"ignored"] + $blank;
+    check(handle($rep,"Customers",$updated) === $clinic);
+    denied(fn()=>handle($rep,"Customers",$updated));
+    $clinicRow=record($clinic,"Customers");
+    check($clinicRow["contact"] === "" && $clinicRow["doctorName"] === "Dr. River");
+    $clinical = ["customerId"=>$clinic, "saleGps"=>$gps, "logVisit"=>true, "doctorId"=>$doc,"doctorName"=>"Incorrect"] + $d;
+    $clinicOrder=record(handle($rep,"Orders",$clinical),"Orders");
+    $clinicVisit=record(query("SELECT MAX(id) FROM records WHERE kind='Visits'")->fetchColumn(),"Visits");
+    $hospital=handle($rep,"Customers",["type"=>"Hospital","name"=>"City Hospital","speciality"=>"GP","doctorName"=>"Dr. River"]);
+    $hospitalVisit=record(handle($rep,"Visits",["customerId"=>$hospital,"gps"=>$gps,"saleGps"=>$gps]),"Visits");
+    foreach([$clinicOrder,$clinicVisit,$hospitalVisit] as $row) {
+        check($row["doctorName"] === "Dr. River" && $row["speciality"] === "GP" && !isset($row["doctorId"]));
+    }
+    check($counts() === $beforeDoctors);
     $d += ["doctorId" => $doc, "doctorName" => "Incorrect"];
     $d += [
         "address" => "Delivery street",
@@ -200,8 +219,8 @@ try {
     $saved = record($order, "Orders");
     check(
         $saved["paid"] === "Unpaid" &&
-        $saved["doctorName"] === "Test" &&
-            $saved["doctorId"] === $doc &&
+        $saved["doctorName"] === "" &&
+            !isset($saved["doctorId"]) &&
             $saved["gps"] === "16.91,96.22" &&
             $saved["address"] === "Delivery street" &&
             $saved["phone"] === "0987654",
@@ -340,7 +359,8 @@ try {
     foreach (scope(account("Y-112"))["rows"] as $r) {
         check($r["owner"] !== "Y-111");
     }
-    $ownShop = handle($tm, "Customers", $original);
+    $copy = array_diff_key($original, ["id"=>1,"version"=>1]);
+    $ownShop = handle($tm, "Customers", $copy);
     $ownDoctor = handle($tm, "Doctors", $profile);
     $tmReports = [
         handle($tm, "Visits", $changes),
@@ -381,7 +401,7 @@ try {
     $setParent($region["code"]);
     $tm2 = $newAccount("TM", "second", ["rsm"=>$region["code"]]);
     $rep2 = account($newAccount("MPO", "other", ["tm"=>$tm2]));
-    $shop2 = handle($rep2, "Customers", $original);
+    $shop2 = handle($rep2, "Customers", $copy);
     $regionVisit = handle($region, "Visits", ["customerId"=>$shop2] + $changes);
     $regionCall = handle($region, "Calls", ["doctor"=>$ownDoctor] + $call);
     $view = scope($region);

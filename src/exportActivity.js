@@ -11,6 +11,11 @@ export function activityWorkbook({
   role,
   products = rows,
 }) {
+  const customerFields = [
+    ["Owner name", 26, (r) => (r.type === "Pharmacy" ? r.contact : "")],
+    ["Doctor name", 26, (r) => r.doctorName],
+    ["Speciality", 22, (r) => r.speciality],
+  ];
   const visits = page === "Visits";
   const title = {
     Products: "Medicines",
@@ -81,7 +86,7 @@ export function activityWorkbook({
             ["Type", 18, (r) => r.type],
             ["Phone", 20, (r) => r.phone],
             ["Address", 42, (r) => r.address],
-            ["Contact", 26, (r) => r.contact],
+            ...customerFields,
             ["Customer GPS", 28, (r) => r.gps],
           ]
         : [
@@ -117,7 +122,8 @@ export function activityWorkbook({
       ["TM", 16, (r) => r.tm],
       ["Phone", 20, (r) => r.phone],
       ["Address", 38, (r) => r.address],
-      ["Doctor", 26, (r) => r.doctorName],
+      ["Customer type", 18, (r) => r.type],
+      ...customerFields,
       ["Delivery time", 23, (r) => r.delivery?.replace("T", " ")],
       ["Payment", 18, (r) => r.payment],
       ["Payment status", 19, (r) => r.paid],
@@ -163,6 +169,8 @@ export function activityWorkbook({
             (r) => (r.orderId ? orderId({ id: r.orderId }) : "No order"),
           ],
           ["Notes", 38, (r) => r.note],
+          ["Customer type", 18, (r) => r.type],
+          ...customerFields,
         ]
       : [
           ["Speciality", 20, (r) => r.speciality],

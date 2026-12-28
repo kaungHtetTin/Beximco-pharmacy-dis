@@ -245,3 +245,27 @@ test("Medicine export keeps filtered rows, numeric unit prices and same-distribu
   assert.match(strings, /Beta/);
   assert.doesNotMatch(strings, /Private|Start to Latest/);
 });
+
+test("Customer, order and visit exports distinguish pharmacy owners and clinic doctors", async () => {
+  for (const page of ["Customers", "Visits", "Orders"]) {
+    const xml = await report(page, [
+      {
+        id: 1,
+        name: "Green",
+        type: "Pharmacy",
+        contact: "Owner Min",
+        lines: [],
+      },
+      {
+        id: 2,
+        name: "Central",
+        type: "Clinic",
+        doctorName: "Dr. Lin",
+        speciality: "Cardio",
+        lines: [],
+      },
+    ]);
+    for (const value of ["Owner Min", "Dr. Lin", "Cardio", "Central"])
+      assert.ok(xml.includes(value));
+  }
+});
