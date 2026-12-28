@@ -373,10 +373,7 @@ function handle($u, $action, $d)
         $p["saleGps"] = location(["gps" => $d["saleGps"] ?? ""]);
         return save($action, $c, $p);
     }
-    check(
-        in_array($d["payment"], ["Cash", "Credit", "Consignment"]) &&
-            in_array($d["paid"], ["Paid", "Unpaid", "Partially paid"]),
-    );
+    check(in_array($d["payment"], ["Cash", "Credit", "Consignment"], true));
     $doctor = null;
     if (isset($d["doctorId"])) {
         $doctor = record($d["doctorId"], "Doctors");
@@ -384,7 +381,7 @@ function handle($u, $action, $d)
     }
     $p += [
         "payment" => $d["payment"],
-        "paid" => $d["paid"],
+        "paid" => $o["paid"] ?? "Unpaid",
         "due" => $d["payment"] === "Credit" ? validDate($d["due"]) : "",
         "doctorId" => $doctor["id"] ?? null,
         "doctorName" => $doctor["name"] ?? strval($d["doctorName"] ?? ""),

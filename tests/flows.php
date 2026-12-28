@@ -139,7 +139,6 @@ try {
         ],
         "payment" => "Credit",
         "due" => "2027-02-19",
-        "paid" => "Unpaid",
         "customerId" => $shop,
         "delivery" => "2027-01-15T12:30",
     ];
@@ -182,7 +181,9 @@ try {
         "SELECT COUNT(*) FROM records WHERE kind='Visits'",
     )->fetchColumn();
     $before = $countVisits();
-    handle($rep, "Orders", $d);
+    $first = handle($rep, "Orders", $d);
+    check(record($first, "Orders")["paid"] === "Unpaid");
+    $d["paid"] = "Paid";
     check($countVisits() === $before);
     $d["logVisit"] = true;
     $order = handle($rep, "Orders", $d);
@@ -198,6 +199,7 @@ try {
     );
     $saved = record($order, "Orders");
     check(
+        $saved["paid"] === "Unpaid" &&
         $saved["doctorName"] === "Test" &&
             $saved["doctorId"] === $doc &&
             $saved["gps"] === "16.91,96.22" &&
@@ -215,6 +217,7 @@ try {
     $d["phone"] = "";
     handle($rep, "Orders", $d);
     check(
+        record($order, "Orders")["paid"] === "Unpaid" &&
         record($order, "Orders")["saleGps"] === "16.81,96.19" &&
             $countVisits() === $before + 1,
     );

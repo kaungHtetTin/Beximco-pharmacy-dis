@@ -1690,7 +1690,6 @@ function RecordPanel(props) {
           tiers: [],
           items: k === "Calls" ? [] : [{}],
           payment: "Cash",
-          paid: "Unpaid",
           month,
           date: today,
           ...initial,
@@ -2596,11 +2595,6 @@ function RecordPanel(props) {
                 "Cash",
                 "Credit",
                 "Consignment",
-              ])}
-              {field("Payment status", "paid", [
-                "Paid",
-                "Partially paid",
-                "Unpaid",
               ])}
               {d.payment === "Credit" && field("Due date", "due", null, "date")}
             </>
