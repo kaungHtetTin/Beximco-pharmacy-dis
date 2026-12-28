@@ -83,20 +83,9 @@ const icons = {
   Performance: ChartNoAxesColumn,
   Targets: Target,
   Users: Users,
+  Specialities: Stethoscope,
 };
 const customerTypes = ["Pharmacy", "Clinic", "Hospital"];
-const specialities = [
-  "Phys",
-  "Cardio",
-  "Nephro",
-  "Uro",
-  "Neuro",
-  "Ortho",
-  "Dental",
-  "GP",
-  "Endocrine",
-  "Rehab",
-];
 const fieldPages = ["Customers", "Doctors", "Visits", "Calls"];
 const names = {
   Overview: "Overview",
@@ -111,6 +100,7 @@ const names = {
   Performance: "Performance",
   Targets: "Monthly KPI",
   Users: "User management",
+  Specialities: "Specialities",
 };
 const roles = {
   HQ: "Office",
@@ -294,6 +284,8 @@ function Workspace({
   users,
   rows,
   monthly,
+  specialities = [],
+  specialityVersion,
   demo,
   refresh,
   login,
@@ -320,7 +312,7 @@ function Workspace({
         Workspace: ["Overview", "Orders", "Products", "Customers", "Doctors"],
         "Field activity": ["Visits", "Calls", "Samples"],
         Reports: ["Performance", "Targets", "DistributionReport"],
-        ...(office ? { Administration: ["Users"] } : {}),
+        ...(office ? { Administration: ["Users", "Specialities"] } : {}),
       };
   function go(k, filters = {}) {
     setPage(k);
@@ -408,15 +400,21 @@ function Workspace({
       };
     });
   let data =
-    page === "Users"
-      ? users
-      : page === "Targets" || page === "Performance"
-        ? stats
-        : page === "Orders"
-          ? range
-          : list(page).filter(
-              (r) => matches(r) && within(r.date || r.created, period),
-            );
+    page === "Specialities"
+      ? specialities.map((name) => ({
+          name,
+          previous: name,
+          version: specialityVersion,
+        }))
+      : page === "Users"
+        ? users
+        : page === "Targets" || page === "Performance"
+          ? stats
+          : page === "Orders"
+            ? range
+            : list(page).filter(
+                (r) => matches(r) && within(r.date || r.created, period),
+              );
   if (page === "Customers") {
     data = data.filter(
       (r) =>
@@ -456,7 +454,7 @@ function Workspace({
     add("Profile", { name: me.name, phone: me.phone || "" });
   }
   const create = office
-    ? ["Products", "Users", "Targets"]
+    ? ["Products", "Users", "Specialities", "Targets"]
     : rep
       ? [...fieldPages, "Samples", "Orders"]
       : tm || rsm
@@ -472,6 +470,7 @@ function Workspace({
     Visits: "Log visit",
     Samples: "Record receipt",
     Users: "Add user",
+    Specialities: "Add speciality",
     Targets: "Set target",
   };
   const opts = (k) =>
@@ -482,6 +481,7 @@ function Workspace({
       .map((u) => [u.code, u.name + " · " + u.code]);
   const context = {
     me,
+    specialities,
     users,
     list,
     office,
@@ -656,35 +656,44 @@ function Workspace({
                   <KeyRound /> Change my password
                 </button>
               ) : (
-                <div className="filter-controls">
-                  <button ref={filterButton} onClick={() => add("Filters")}>
-                    <SlidersHorizontal />
-                    Filters
-                    {filterCount > 0 && (
-                      <span className="filter-count">{filterCount}</span>
-                    )}
-                  </button>
-                  {filterCount > 0 && (
-                    <button
-                      type="button"
-                      aria-label="Clear all filters"
-                      title="Clear all filters"
-                      onClick={() => {
-                        filter({});
-                        paginate(0);
-                        filterButton.current.focus();
-                      }}
-                    >
-                      <X />
+                page !== "Specialities" && (
+                  <div className="filter-controls">
+                    <button ref={filterButton} onClick={() => add("Filters")}>
+                      <SlidersHorizontal />
+                      Filters
+                      {filterCount > 0 && (
+                        <span className="filter-count">{filterCount}</span>
+                      )}
                     </button>
-                  )}
-                </div>
+                    {filterCount > 0 && (
+                      <button
+                        type="button"
+                        aria-label="Clear all filters"
+                        title="Clear all filters"
+                        onClick={() => {
+                          filter({});
+                          paginate(0);
+                          filterButton.current.focus();
+                        }}
+                      >
+                        <X />
+                      </button>
+                    )}
+                  </div>
+                )
               )}
               {create.includes(action) && (
                 <button
                   className="primary"
                   onClick={() =>
-                    add(action, action === "Targets" ? { month: kpiMonth } : {})
+                    add(
+                      action,
+                      action === "Targets"
+                        ? { month: kpiMonth }
+                        : action === "Specialities"
+                          ? { version: specialityVersion }
+                          : {},
+                    )
                   }
                 >
                   <Plus />
@@ -892,6 +901,7 @@ function Table({
       "FOC tiers",
       "Status",
     ],
+    Specialities: ["Speciality name"],
     Users: ["Code", "Name", "Role", "Reports to", "Status"],
     Targets: [
       "MPO",
@@ -977,6 +987,9 @@ function Table({
                   active,
                 ];
                 break;
+              case "Specialities":
+                values = [r.name];
+                break;
               case "Users":
                 values = [r.code, r.name, r.role, r.rsm || r.tm, active];
                 break;
@@ -1044,6 +1057,7 @@ function Table({
             function click() {
               if (page === "Targets") go("Orders", monthlyOrders(r));
               else if (page === "Performance") go("Orders", { owner: r.code });
+              else if (page === "Specialities") add(page, r);
               else if (page === "Users")
                 r.code === me.code
                   ? add("Profile", { name: me.name, phone: me.phone || "" })
@@ -1052,7 +1066,7 @@ function Table({
             }
             return (
               <tr
-                key={r.id || r.code}
+                key={r.id || r.code || r.name}
                 tabIndex={0}
                 onKeyDown={(e) => e.key === "Enter" && click()}
                 onClick={click}
@@ -1702,6 +1716,7 @@ function RecordPanel(props) {
   const {
     kind: k,
     d: initial,
+    specialities,
     me,
     page,
     office,
@@ -2063,6 +2078,7 @@ function RecordPanel(props) {
         });
         return;
       }
+      if (k === "Specialities" || k === "DeleteSpeciality") resetPage();
       await done(
         k === "Orders"
           ? "Order saved"
@@ -2145,7 +2161,7 @@ function RecordPanel(props) {
     if (!doc) return;
     edit({
       doctor: doc.id,
-      speciality: doc.speciality,
+      speciality: specialities.includes(doc.speciality) ? doc.speciality : "",
       clinic: doc.clinic,
       gps: doc.gps,
     });
@@ -2175,6 +2191,40 @@ function RecordPanel(props) {
       names[k] ||
       k;
   switch (k) {
+    case "Specialities":
+      title = d.previous ? "Edit speciality" : "Add speciality";
+      body = (
+        <>
+          {field("Speciality name", "name")}
+          {d.previous && (
+            <>
+              <sub>
+                Renaming updates customer and doctor profiles. Previous reports
+                stay unchanged.
+              </sub>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => add("DeleteSpeciality", initial)}
+              >
+                <Trash2 />
+                Delete speciality
+              </button>
+            </>
+          )}
+        </>
+      );
+      break;
+    case "DeleteSpeciality":
+      title = "Delete speciality?";
+      saveLabel = "Delete";
+      body = (
+        <p>
+          Remove <strong>{d.previous}</strong> from new selections? Existing
+          profiles and reports will keep this name.
+        </p>
+      );
+      break;
     case "Branding":
       title = "App icons";
       saveLabel = "Save changes";
@@ -2252,7 +2302,14 @@ function RecordPanel(props) {
                   }),
               )}
               {d.customerType !== "Pharmacy" &&
-                field("Speciality", "speciality", specialities)}
+                field("Speciality", "speciality", [
+                  ...new Set([
+                    ...specialities,
+                    ...list("Customers")
+                      .map((r) => r.speciality)
+                      .filter(Boolean),
+                  ]),
+                ])}
             </>
           )}
           {office &&
@@ -2504,7 +2561,9 @@ function RecordPanel(props) {
               {field(
                 "Speciality (optional)",
                 "speciality",
-                specialities,
+                initial.speciality && !specialities.includes(initial.speciality)
+                  ? [...specialities, initial.speciality]
+                  : specialities,
                 null,
                 false,
               )}
@@ -2541,6 +2600,12 @@ function RecordPanel(props) {
           {doc && (
             <>
               <sub>Changes apply only to this doctor call.</sub>
+              {!specialities.includes(doc.speciality) && (
+                <sub>
+                  Previous speciality · {doc.speciality}. Choose a current
+                  speciality for this call.
+                </sub>
+              )}
               {doctorFields()}
               <button type="button" onClick={() => selectCallDoctor(doc)}>
                 Restore doctor details

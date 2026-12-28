@@ -133,6 +133,21 @@ function staffParams($user)
     return $user["role"] === "RSM" ? [$user["code"], $user["code"]] : [$user["code"]];
 }
 
+function specialityList($lock = false)
+{
+    $row = query(
+        "SELECT * FROM records WHERE unique_key='specialities'" .
+            ($lock ? " FOR UPDATE" : ""),
+    )->fetch();
+    return $row ? unpackRow($row) : [
+        "version" => 0,
+        "names" => [
+            "Phys", "Cardio", "Nephro", "Uro", "Neuro",
+            "Ortho", "Dental", "GP", "Endocrine", "Rehab",
+        ],
+    ];
+}
+
 function scope($u)
 {
     $c = $u["code"];
@@ -141,7 +156,7 @@ function scope($u)
     switch ($role) {
         case "Office":
             $users = query("SELECT $fields FROM accounts");
-            $rows = query("SELECT * FROM records ORDER BY id DESC");
+            $rows = query("SELECT * FROM records WHERE kind <> 'SpecialityList' ORDER BY id DESC");
             break;
         case "Distributor":
             $users = query("SELECT $fields FROM accounts WHERE code=?", $c);
@@ -172,6 +187,11 @@ function scope($u)
         "demo" => getenv("DEMO") === "1",
         "rows" => [],
     ];
+    if ($role !== "Distributor") {
+        $catalog = specialityList();
+        $result["specialities"] = $catalog["names"];
+        $result["specialityVersion"] = $catalog["version"];
+    }
     foreach ($rows as $r) {
         $x = unpackRow($r);
         if ($role === "Distributor") {

@@ -146,6 +146,62 @@ function canUseFieldProfile($user, $profile)
     )->fetchColumn();
 }
 
+function selectedSpeciality($value, $optional = false, $previous = null)
+{
+    if ($optional && $value === "") {
+        return "";
+    }
+    $name = requiredText($value);
+    check(
+        $name === $previous || in_array($name, specialityList(true)["names"], true),
+        "Select an available speciality.",
+    );
+    return $name;
+}
+
+function manageSpecialities($owner, $action, $d)
+{
+    $catalog = specialityList(true);
+    check(
+        ($d["version"] ?? null) === $catalog["version"],
+        "Specialities changed. Refresh and try again.",
+    );
+    $names = $catalog["names"];
+    $previous = $d["previous"] ?? null;
+    $index = array_search($previous, $names, true);
+    if ($action === "DeleteSpeciality") {
+        check($index !== false, "Speciality unavailable");
+        array_splice($names, $index, 1);
+    } else {
+        $name = requiredText($d["name"] ?? null);
+        foreach ($names as $i => $existing) {
+            check(
+                $i === $index || strcasecmp($existing, $name) !== 0,
+                "Speciality already exists.",
+            );
+        }
+        if ($previous === null) {
+            $names[] = $name;
+        } else {
+            check($index !== false, "Speciality unavailable");
+            $names[$index] = $name;
+            // Rename current profiles only. Reports keep their original values.
+            query(
+                "UPDATE records SET payload=JSON_SET(payload, '$.speciality', ?),
+                    version=version+1
+                 WHERE kind IN ('Customers','Doctors')
+                 AND BINARY JSON_UNQUOTE(JSON_EXTRACT(payload, '$.speciality')) = ?",
+                $name,
+                $previous,
+            );
+        }
+    }
+    return save(
+        "SpecialityList", $owner, ["names" => $names], null,
+        isset($catalog["id"]) ? $catalog : null, "specialities",
+    );
+}
+
 function handle($u, $action, $d)
 {
     $c = $u["code"];
@@ -155,6 +211,9 @@ function handle($u, $action, $d)
         return updateProfile($c, $d);
     }
     if ($role === "Office") {
+        if (in_array($action, ["Specialities", "DeleteSpeciality"], true)) {
+            return manageSpecialities($c, $action, $d);
+        }
         if ($action === "Users") {
             $code = requiredText($d["code"]);
             check(
@@ -288,7 +347,9 @@ function handle($u, $action, $d)
                 "type" => $type,
                 "contact" => $pharmacy ? trim($d["contact"] ?? "") : "",
                 "doctorName" => $pharmacy ? "" : trim($d["doctorName"] ?? ""),
-                "speciality" => $pharmacy ? "" : trim($d["speciality"] ?? ""),
+                "speciality" => $pharmacy ? "" : selectedSpeciality(
+                    trim($d["speciality"] ?? ""), true, $old["speciality"] ?? null,
+                ),
             ];
             // Older clinics and hospitals could have a general contact.
             if (!$pharmacy && ($old["type"] ?? null) === $type) {
@@ -298,7 +359,7 @@ function handle($u, $action, $d)
         } else {
             $p += [
                 "clinic" => requiredText($d["clinic"]),
-                "speciality" => requiredText($d["speciality"]),
+                "speciality" => selectedSpeciality($d["speciality"] ?? null),
             ];
         }
         return save($action, $c, $p);
@@ -337,7 +398,7 @@ function handle($u, $action, $d)
             "doctor" => $doc["id"],
             "name" => $doc["name"],
             "clinic" => requiredText($d["clinic"] ?? $doc["clinic"]),
-            "speciality" => requiredText(
+            "speciality" => selectedSpeciality(
                 $d["speciality"] ?? $doc["speciality"],
             ),
             "gps" => location($d),

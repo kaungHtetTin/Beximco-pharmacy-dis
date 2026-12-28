@@ -424,6 +424,42 @@ try {
     check(in_array($order, array_column(scope($outside)["rows"], "id")));
     check(!isset(scope($region)["monthly"][$rep["code"]]));
     denied(fn() => handle($region, "Visits", $changes));
+    $version = scope($hq)["specialityVersion"];
+    $new = ["version" => $version, "name" => "Skin $code"];
+    foreach ([$rep, $tm, $region, $dis] as $actor) {
+        denied(fn() => handle($actor, "Specialities", $new));
+        denied(fn() => handle($actor, "DeleteSpeciality", $new));
+    }
+    handle($hq, "Specialities", $new);
+    denied(fn() => handle($hq, "Specialities", $new));
+    $version++;
+    denied(fn() => handle($hq, "Specialities", [
+        "version" => $version, "name" => " skin $code ",
+    ]));
+    foreach ([$rep, $tm, $region, $hq] as $actor) {
+        check(in_array($new["name"], scope($actor)["specialities"], true));
+    }
+    check(!isset(scope($dis)["specialities"]));
+    $fields = ["name" => "River", "speciality" => $new["name"], "gps" => $gps];
+    $customer = handle($rep, "Customers", ["type" => "Clinic"] + $fields);
+    $doctor = handle($rep, "Doctors", ["clinic" => "Hill"] + $fields);
+    $history = handle($rep, "Visits", ["customerId" => $customer] + $changes);
+    $renamed = "Skin care $code";
+    handle($hq, "Specialities", [
+        "previous" => $new["name"], "name" => $renamed, "version" => $version++,
+    ]);
+    check(record($customer, "Customers")["speciality"] === $renamed);
+    check(record($doctor, "Doctors")["speciality"] === $renamed);
+    check(record($history, "Visits")["speciality"] === $new["name"]);
+    handle($hq, "DeleteSpeciality", [
+        "previous" => $renamed, "version" => $version,
+    ]);
+    check(!in_array($renamed, scope($rep)["specialities"], true));
+    check(record($doctor, "Doctors")["speciality"] === $renamed);
+    denied(fn() => handle($rep, "Doctors", [
+        "clinic" => "New", "speciality" => $renamed,
+    ] + $fields));
+    echo "Speciality permissions, selectors, rename and deletion passed.\n";
     echo "RSM access and reassignment passed.\n";
     echo "Pricing, FOC, permissions, credit, snapshots, delivery, returns, visits, samples passed.\n";
 } finally {
