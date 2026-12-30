@@ -869,6 +869,32 @@ function monthlyOrders(row) {
     to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10),
   };
 }
+const remainingDelivery = (line) => line.qty - line.delivered - line.cancelled;
+function canDeliver(order) {
+  return (
+    order.status !== "Cancelled" &&
+    order.lines.some((line) => remainingDelivery(line) > 0)
+  );
+}
+function DeliverAllButton({ order, add, compact }) {
+  return (
+    <button
+      type="button"
+      className={compact ? "bare link" : "primary"}
+      onClick={(event) => {
+        event.stopPropagation();
+        add("deliver", {
+          ...order,
+          qtys: order.lines.map(remainingDelivery),
+          close: false,
+          deliverAll: true,
+        });
+      }}
+    >
+      <Truck /> Delivered All
+    </button>
+  );
+}
 function Table({
   data,
   page,
@@ -879,6 +905,7 @@ function Table({
   me,
   username = (x) => x,
 }) {
+  const distributorOrders = page === "Orders" && me?.role === "Distributor";
   const showDistance =
     me &&
     me.role !== "Distributor" &&
@@ -888,7 +915,7 @@ function Table({
       "Order ID",
       "Customer",
       "MPO",
-      "Distributor",
+      distributorOrders ? "Delivery" : "Distributor",
       "Amount (Ks)",
       "Status",
       "Order date",
@@ -969,7 +996,13 @@ function Table({
                   <b className="link">{orderId(r)}</b>,
                   <strong>{r.name}</strong>,
                   r.owner,
-                  r.dist,
+                  distributorOrders ? (
+                    canDeliver(r) ? (
+                      <DeliverAllButton order={r} add={add} compact />
+                    ) : null
+                  ) : (
+                    r.dist
+                  ),
                   money(r.total),
                   <Status r={r} />,
                   dateLabel(r.created) + ", " + r.created.slice(0, 4),
@@ -1068,7 +1101,9 @@ function Table({
               <tr
                 key={r.id || r.code || r.name}
                 tabIndex={0}
-                onKeyDown={(e) => e.key === "Enter" && click()}
+                onKeyDown={(e) =>
+                  e.target === e.currentTarget && e.key === "Enter" && click()
+                }
                 onClick={click}
               >
                 {values.map((v, i) => (
@@ -1512,14 +1547,13 @@ function Detail({ me, d: r, go, add, rep, office, dist, list, users }) {
           )}
           {dist && r.status !== "Cancelled" && (
             <>
-              {r.lines.some((l) => l.qty > l.delivered + l.cancelled) && (
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => add("deliver", r)}
-                >
-                  Record delivery
-                </button>
+              {canDeliver(r) && (
+                <>
+                  <DeliverAllButton order={r} add={add} />
+                  <button type="button" onClick={() => add("deliver", r)}>
+                    Record delivery
+                  </button>
+                </>
               )}
               {r.lines.some((l) => l.delivered > l.returned) && (
                 <button type="button" onClick={() => add("return", r)}>
@@ -1567,8 +1601,7 @@ function MovementLines({ order, ret, edit }) {
   const title = ret ? "Return" : "Delivery";
   const rows = order.lines.map((line, i) => {
     const prior = ret ? line.returned : line.delivered;
-    const available =
-      (ret ? line.delivered : line.qty - line.cancelled) - prior;
+    const available = ret ? line.delivered - prior : remainingDelivery(line);
     const qty = order.qtys?.[i] ?? "";
     const n = Number(qty);
     // Match the cumulative rounding for partial quantities in Sales.php.
@@ -1622,6 +1655,7 @@ function MovementLines({ order, ret, edit }) {
                   min="0"
                   max={available}
                   disabled={!available}
+                  readOnly={order.deliverAll}
                   value={qty}
                   placeholder="0"
                   aria-label={`${title} quantity for ${line.name} · ${line.unit}${line.free ? " (FOC)" : ""} · ${available} available`}
@@ -2768,23 +2802,33 @@ function RecordPanel(props) {
     case "deliver":
     case "return": {
       let ret = k === "return";
-      title = ret ? "Record return" : "Record delivery";
-      saveLabel = title;
+      title = ret
+        ? "Record return"
+        : d.deliverAll
+          ? "Delivered All"
+          : "Record delivery";
+      saveLabel = d.deliverAll ? "Confirm delivery" : title;
       body = (
         <>
           <h2>
             {orderId(d)} · {d.name}
           </h2>
+          {d.deliverAll && (
+            <p>
+              Confirm that all remaining items, including any FOC items, have
+              been delivered.
+            </p>
+          )}
           <MovementLines order={d} ret={ret} edit={edit} />
           {ret ? (
             field("Return reason", "reason")
-          ) : (
+          ) : d.deliverAll ? null : (
             <>
               <button
                 type="button"
                 onClick={() =>
                   edit({
-                    qtys: d.lines.map((l) => l.qty - l.delivered - l.cancelled),
+                    qtys: d.lines.map(remainingDelivery),
                   })
                 }
               >
